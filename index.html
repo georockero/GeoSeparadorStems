@@ -1844,35 +1844,47 @@
         modelBuffer = await resp.arrayBuffer();
       }
 
-      estadoEl.innerText = "⚙️ Inicializando motor IA en tu navegador...";
+      estadoEl.innerText = "⚙️ Inicializando motor IA acelerado en tu navegador...";
       await new Promise(r => setTimeout(r, 50));
-      ort.env.wasm.numThreads = 1;
-      sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
-        executionProviders: ["wasm"]
-      });
+      ort.env.wasm.simd = true;
+      const nucleos = Math.min(4, navigator.hardwareConcurrency || 2);
+      try {
+        ort.env.wasm.numThreads = nucleos;
+        sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
+          executionProviders: ["wasm"],
+          graphOptimizationLevel: "all"
+        });
+      } catch (e) {
+        ort.env.wasm.numThreads = 1;
+        sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
+          executionProviders: ["wasm"],
+          graphOptimizationLevel: "all"
+        });
+      }
       return sesionOnnx;
     }
 
-    function calcularStftDemucs(inL, inR, chunkLen) {
+    const STFT_CACHE = (() => {
       const nFft = 4096;
+      const win = new Float32Array(nFft);
+      const cosTable = new Float32Array(nFft);
+      const sinTable = new Float32Array(nFft);
+      for (let i = 0; i < nFft; i++) {
+        win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / nFft);
+        const ang = (-2 * Math.PI * i) / nFft;
+        cosTable[i] = Math.cos(ang);
+        sinTable[i] = Math.sin(ang);
+      }
+      return { nFft, win, cosTable, sinTable };
+    })();
+
+    function calcularStftDemucs(inL, inR, chunkLen) {
+      const { nFft, win, cosTable, sinTable } = STFT_CACHE;
       const hop = 1024;
       const numBins = 2048;
       const numFrames = 336;
       const pad = nFft / 2;
       const paddedLen = chunkLen + nFft;
-
-      const win = new Float32Array(nFft);
-      for (let i = 0; i < nFft; i++) {
-        win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / nFft);
-      }
-
-      const cosTable = new Float32Array(nFft);
-      const sinTable = new Float32Array(nFft);
-      for (let i = 0; i < nFft; i++) {
-        const ang = (-2 * Math.PI * i) / nFft;
-        cosTable[i] = Math.cos(ang);
-        sinTable[i] = Math.sin(ang);
-      }
 
       function fftRadix2(re, im) {
         const n = re.length;
@@ -2012,13 +2024,25 @@
 
         const totalPasos = Math.max(1, Math.ceil(lenTotal / step));
         let pasoActual = 0;
+        const tInicioBucle = Date.now();
 
         for (let start = 0; start < lenTotal; start += step) {
           pasoActual++;
           const pct = 35 + Math.round((pasoActual / totalPasos) * 60);
           actualizarBarraCarga(pct);
-          estado.innerText = `🧠 Separando 4 pistas en tu navegador (fragmento ${pasoActual}/${totalPasos})...`;
-          await new Promise(r => setTimeout(r, 20));
+
+          let textoRestante = "calculando tiempo...";
+          if (pasoActual > 1) {
+            const segTranscurridos = (Date.now() - tInicioBucle) / 1000;
+            const segPorPaso = segTranscurridos / (pasoActual - 1);
+            const segRestantes = Math.max(1, Math.round(segPorPaso * (totalPasos - pasoActual + 1)));
+            textoRestante = segRestantes >= 60
+              ? `~${Math.ceil(segRestantes / 60)} min restantes`
+              : `~${segRestantes} s restantes`;
+          }
+
+          estado.innerText = `🧠 Separando 4 pistas en tu navegador (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`;
+          await new Promise(r => setTimeout(r, 80));
 
           const chunkL = new Float32Array(chunkLen);
           const chunkR = new Float32Array(chunkLen);
