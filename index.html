@@ -2034,12 +2034,19 @@
           }
 
           const feeds = {};
-          const nombreInputAudio = session.inputNames.find(n => n !== "x") || session.inputNames[0];
-          feeds[nombreInputAudio] = new ort.Tensor("float32", inputData, [1, 2, chunkLen]);
+          const tensorAudio = new ort.Tensor("float32", inputData, [1, 2, chunkLen]);
+          let tensorSpec = null;
 
-          if (session.inputNames.includes("x")) {
-            const specData = calcularStftDemucs(chunkL, chunkR, chunkLen);
-            feeds["x"] = new ort.Tensor("float32", specData, [1, 4, 2048, 336]);
+          for (const inName of session.inputNames) {
+            if (inName.toLowerCase() === "x") {
+              if (!tensorSpec) {
+                const specData = calcularStftDemucs(chunkL, chunkR, chunkLen);
+                tensorSpec = new ort.Tensor("float32", specData, [1, 4, 2048, 336]);
+              }
+              feeds[inName] = tensorSpec;
+            } else {
+              feeds[inName] = tensorAudio;
+            }
           }
 
           const results = await session.run(feeds);
