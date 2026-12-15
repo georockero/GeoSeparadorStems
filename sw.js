@@ -1,8 +1,9 @@
-const CACHE_NAME = "stems-pitch-pwa-v1";
+const CACHE_NAME = "stems-pitch-pwa-v2";
 const ARCHIVOS_CACHE = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./icono.png"
 ];
 
 self.addEventListener("install", (event) => {
