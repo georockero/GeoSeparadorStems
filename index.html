@@ -1790,7 +1790,15 @@
 <!-- ========== FIN BLOQUE 12 ========== -->
 
 <!-- ========== INICIO BLOQUE 13 ========== -->
-    let motorActivoTexto = "CPU";
+    let motorActivoTexto = "Auto-detectando...";
+    let sesionCpu = null;
+    let sesionGpu = null;
+    let ganadorMotor = null;
+    let tiempoCpuMs = Infinity;
+    let tiempoGpuMs = Infinity;
+    let modeloBufferCache = null;
+    let hilosCpuCache = 1;
+    const ES_MOVIL = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     function cargarScriptExterno(url) {
       return new Promise((resolve, reject) => {
@@ -1817,157 +1825,124 @@
     }
 
     const URL_MODELO_DEMUCS_ONNX = [
-      "https:", "", "huggingface.co", "kreiners", "htdemucs-fp16-web-onnx", "resolve", "main", "htdemucs_fp16.onnx"
+      "https:", "", "huggingface.co", "sevagh", "demucs-onnx", "resolve", "main", "htdemucs.onnx"
     ].join("/");
 
-    async function cargarModeloDemucsConCache(estadoEl) {
+    async function prepararMotoresDemucs(estadoEl) {
       await asegurarLibreriasWeb();
-      if (sesionOnnx) return sesionOnnx;
-      const cacheName = "geoseparador-onnx-v2";
-      let modelBuffer = null;
+      if (ganadorMotor === "cpu" && sesionCpu) return;
+      if (ganadorMotor === "gpu" && sesionGpu) return;
 
-      if ("caches" in window) {
-        const cache = await caches.open(cacheName);
-        const cachedResp = await cache.match(URL_MODELO_DEMUCS_ONNX);
-        if (cachedResp) {
-          estadoEl.innerText = "⚡ Cargando motor IA desde caché local...";
-          modelBuffer = await cachedResp.arrayBuffer();
+      if (!modeloBufferCache) {
+        const cacheName = "geoseparador-onnx-v3";
+        if ("caches" in window) {
+          const cache = await caches.open(cacheName);
+          const cachedResp = await cache.match(URL_MODELO_DEMUCS_ONNX);
+          if (cachedResp) {
+            estadoEl.innerText = "⚡ Cargando motor IA Studio desde caché local...";
+            modeloBufferCache = await cachedResp.arrayBuffer();
+          } else {
+            estadoEl.innerText = "⬇️ Descargando motor IA Demucs Studio (~160 MB, solo la 1ra vez)...";
+            const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
+            if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
+            await cache.put(URL_MODELO_DEMUCS_ONNX, resp.clone());
+            modeloBufferCache = await resp.arrayBuffer();
+          }
         } else {
-          estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB, solo la 1ra vez)...";
+          estadoEl.innerText = "⬇️ Descargando motor IA Demucs Studio...";
           const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
           if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
-          await cache.put(URL_MODELO_DEMUCS_ONNX, resp.clone());
-          modelBuffer = await resp.arrayBuffer();
+          modeloBufferCache = await resp.arrayBuffer();
         }
-      } else {
-        estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB)...";
-        const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
-        if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
-        modelBuffer = await resp.arrayBuffer();
       }
 
       ort.env.wasm.simd = true;
       const nucleosTotales = navigator.hardwareConcurrency || 4;
       const usarMultihilo = (typeof crossOriginIsolated !== "undefined" && crossOriginIsolated);
-      const hilosActivos = usarMultihilo ? Math.min(8, nucleosTotales) : 1;
-      ort.env.wasm.numThreads = hilosActivos;
+      hilosCpuCache = usarMultihilo ? Math.min(ES_MOVIL ? 4 : 8, nucleosTotales) : 1;
+      ort.env.wasm.numThreads = hilosCpuCache;
 
-      estadoEl.innerText = "🚀 Buscando aceleración gráfica (WebGPU) / CPU Multihilo...";
-      await new Promise(r => setTimeout(r, 50));
+      if (!sesionCpu) {
+        estadoEl.innerText = `⚙️ Preparando CPU Studio (${hilosCpuCache} núcleos)...`;
+        await new Promise(r => setTimeout(r, 30));
+        sesionCpu = await ort.InferenceSession.create(modeloBufferCache, {
+          executionProviders: ["wasm"],
+          graphOptimizationLevel: "all"
+        });
+      }
 
-      try {
-        if ("gpu" in navigator) {
-          const adapter = await navigator.gpu.requestAdapter();
+      if (!ES_MOVIL && !sesionGpu && "gpu" in navigator) {
+        try {
+          const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
           if (adapter) {
-            sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
-              executionProviders: ["webgpu", "wasm"],
+            estadoEl.innerText = "🚀 Preparando GPU WebGPU para prueba de velocidad...";
+            await new Promise(r => setTimeout(r, 30));
+            sesionGpu = await ort.InferenceSession.create(modeloBufferCache, {
+              executionProviders: ["webgpu"],
               graphOptimizationLevel: "all"
             });
-            motorActivoTexto = "🚀 GPU WebGPU";
-            return sesionOnnx;
           }
+        } catch (eGpu) {
+          sesionGpu = null;
         }
-      } catch (eGpu) {
-        console.warn("WebGPU no disponible, usando CPU:", eGpu);
       }
 
-      sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all"
-      });
-      motorActivoTexto = `⚙️ ${hilosActivos} núcleos CPU`;
-      return sesionOnnx;
+      modeloBufferCache = null;
+
+      if (!sesionGpu) {
+        ganadorMotor = "cpu";
+        motorActivoTexto = ES_MOVIL
+          ? `📱 Móvil CPU (${hilosCpuCache} núcleos)`
+          : `⚙️ ${hilosCpuCache} núcleos CPU`;
+      } else {
+        ganadorMotor = null;
+        tiempoCpuMs = Infinity;
+        tiempoGpuMs = Infinity;
+        motorActivoTexto = `⚙️ Probando CPU (${hilosCpuCache} núcleos)`;
+      }
+      sesionOnnx = sesionCpu;
     }
 
-    const STFT_CACHE = (() => {
-      const nFft = 4096;
-      const win = new Float32Array(nFft);
-      const cosTable = new Float32Array(nFft);
-      const sinTable = new Float32Array(nFft);
-      for (let i = 0; i < nFft; i++) {
-        win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / nFft);
-        const ang = (-2 * Math.PI * i) / nFft;
-        cosTable[i] = Math.cos(ang);
-        sinTable[i] = Math.sin(ang);
+    async function ejecutarFragmentoAuto(feeds, pasoActual) {
+      if (ganadorMotor === "gpu" && sesionGpu) {
+        return await sesionGpu.run(feeds);
       }
-      return { nFft, win, cosTable, sinTable };
-    })();
+      if (ganadorMotor === "cpu" || !sesionGpu) {
+        return await sesionCpu.run(feeds);
+      }
 
-    function calcularStftDemucs(inL, inR, chunkLen) {
-      const { nFft, win, cosTable, sinTable } = STFT_CACHE;
-      const hop = 1024;
-      const numBins = 2048;
-      const numFrames = 336;
-      const pad = nFft / 2;
-      const paddedLen = chunkLen + nFft;
+      if (pasoActual === 1) {
+        motorActivoTexto = `⚙️ Test CPU (${hilosCpuCache} núcleos)`;
+        const t0 = performance.now();
+        const res = await sesionCpu.run(feeds);
+        tiempoCpuMs = performance.now() - t0;
+        motorActivoTexto = `🚀 Test GPU WebGPU`;
+        return res;
+      }
 
-      function fftRadix2(re, im) {
-        const n = re.length;
-        for (let i = 1, j = 0; i < n; i++) {
-          let bit = n >> 1;
-          for (; j & bit; bit >>= 1) j ^= bit;
-          j ^= bit;
-          if (i < j) {
-            let tr = re[i]; re[i] = re[j]; re[j] = tr;
-            let ti = im[i]; im[i] = im[j]; im[j] = ti;
-          }
+      if (pasoActual === 2) {
+        const t0 = performance.now();
+        const res = await sesionGpu.run(feeds);
+        tiempoGpuMs = performance.now() - t0;
+
+        if (tiempoGpuMs < tiempoCpuMs) {
+          ganadorMotor = "gpu";
+          motorActivoTexto = `🚀 GPU WebGPU (Auto)`;
+          try { if (sesionCpu) sesionCpu.release(); } catch (e) {}
+          sesionCpu = null;
+        } else {
+          ganadorMotor = "cpu";
+          motorActivoTexto = `⚙️ ${hilosCpuCache} núcleos CPU (Auto)`;
+          try { if (sesionGpu) sesionGpu.release(); } catch (e) {}
+          sesionGpu = null;
         }
-        for (let len = 2; len <= n; len <<= 1) {
-          const half = len >> 1;
-          const step = n / len;
-          for (let i = 0; i < n; i += len) {
-            for (let j = 0; j < half; j++) {
-              const idx = j * step;
-              const wr = cosTable[idx];
-              const wi = sinTable[idx];
-              const k = i + j;
-              const l = k + half;
-              const tr = wr * re[l] - wi * im[l];
-              const ti = wr * im[l] + wi * re[l];
-              re[l] = re[k] - tr;
-              im[l] = im[k] - ti;
-              re[k] += tr;
-              im[k] += ti;
-            }
-          }
-        }
+        return res;
       }
 
-      const padL = new Float32Array(paddedLen);
-      const padR = new Float32Array(paddedLen);
-      for (let i = 0; i < pad; i++) {
-        padL[i] = inL[pad - i] || 0;
-        padR[i] = inR[pad - i] || 0;
-        padL[pad + chunkLen + i] = inL[chunkLen - 2 - i] || 0;
-        padR[pad + chunkLen + i] = inR[chunkLen - 2 - i] || 0;
-      }
-      padL.set(inL, pad);
-      padR.set(inR, pad);
-
-      const xOut = new Float32Array(4 * numBins * numFrames);
-      const re = new Float32Array(nFft);
-      const im = new Float32Array(nFft);
-      const escala = 1.0 / Math.sqrt(nFft);
-
-      for (let ch = 0; ch < 2; ch++) {
-        const sig = ch === 0 ? padL : padR;
-        const chOffset = ch * 2 * numBins * numFrames;
-        for (let f = 0; f < numFrames; f++) {
-          const offset = f * hop;
-          for (let i = 0; i < nFft; i++) {
-            re[i] = (sig[offset + i] || 0) * win[i];
-            im[i] = 0;
-          }
-          fftRadix2(re, im);
-          for (let b = 0; b < numBins; b++) {
-            const pos = b * numFrames + f;
-            xOut[chOffset + pos] = re[b] * escala;
-            xOut[chOffset + numBins * numFrames + pos] = im[b] * escala;
-          }
-        }
-      }
-      return xOut;
+      return await sesionCpu.run(feeds);
     }
+
+    function calcularStftDemucs() { return null; }
 <!-- ========== FIN BLOQUE 13 ========== -->
 
 <!-- ========== INICIO BLOQUE 14 ========== -->
@@ -2016,7 +1991,8 @@
         tonalidadOriginal = analisis.tono;
         listaBeatsSegundos = analisis.beats;
 
-        const session = await cargarModeloDemucsConCache(estado);
+        await prepararMotoresDemucs(estado);
+        const session = sesionCpu || sesionGpu;
         actualizarBarraCarga(35);
 
         const sr = 44100;
@@ -2088,7 +2064,7 @@
             }
           }
 
-          const results = await session.run(feeds);
+          const results = await ejecutarFragmentoAuto(feeds, pasoActual);
           const outName = session.outputNames.find(n => results[n].dims.length === 4 && results[n].dims[3] === chunkLen)
             || session.outputNames[session.outputNames.length - 1];
           const outTensor = results[outName].data;
