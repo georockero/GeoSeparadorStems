@@ -1844,23 +1844,19 @@
         modelBuffer = await resp.arrayBuffer();
       }
 
-      estadoEl.innerText = "⚙️ Inicializando motor IA acelerado en tu navegador...";
-      await new Promise(r => setTimeout(r, 50));
       ort.env.wasm.simd = true;
-      const nucleos = Math.min(4, navigator.hardwareConcurrency || 2);
-      try {
-        ort.env.wasm.numThreads = nucleos;
-        sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all"
-        });
-      } catch (e) {
-        ort.env.wasm.numThreads = 1;
-        sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all"
-        });
-      }
+      const nucleosTotales = navigator.hardwareConcurrency || 4;
+      const usarMultihilo = (typeof crossOriginIsolated !== "undefined" && crossOriginIsolated);
+      const hilosActivos = usarMultihilo ? Math.min(8, nucleosTotales) : 1;
+
+      estadoEl.innerText = `⚙️ Inicializando motor IA (${hilosActivos} núcleos CPU activos)...`;
+      await new Promise(r => setTimeout(r, 50));
+
+      ort.env.wasm.numThreads = hilosActivos;
+      sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all"
+      });
       return sesionOnnx;
     }
 
