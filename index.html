@@ -2134,7 +2134,7 @@
         document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
         document.getElementById("valorTonalidad").innerText = tonalidadOriginal;
         document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
-        document.getElementById("badgeModoActivo").innerText = "⚡ IA Navegador (4 Pistas)";
+        document.getElementById("badgeModoActivo").innerText = `⚡ 4 Pistas (${motorActivoTexto})`;
         document.getElementById("barraAccionesRapidas").style.display = "flex";
         document.getElementById("contenedorBotonesDescargaOnline").style.display = "block";
         document.getElementById("contenedorBotonesDescargaOffline").style.display = "none";
@@ -2143,7 +2143,7 @@
 
         construirListaPistas(ondas4, false, null, buffers4);
 
-        estado.innerText = `✅ ¡Listo! 4 pistas separadas en tu navegador para "${nombreActual}":`;
+        estado.innerText = `✅ ¡Listo! 4 pistas separadas con [${motorActivoTexto}] para "${nombreActual}":`;
         panel.style.display = "flex";
         btnOnnx.disabled = false;
 
