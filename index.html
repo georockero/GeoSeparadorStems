@@ -927,6 +927,13 @@
       let phase = 0;
       const grainSize = 4096;
 
+      node.limpiarBuffer = function() {
+        bufL.fill(0);
+        bufR.fill(0);
+        writeIdx = 0;
+        phase = 0;
+      };
+
       node.onaudioprocess = function(e) {
         const inL = e.inputBuffer.getChannelData(0);
         const inR = e.inputBuffer.getChannelData(1);
@@ -952,13 +959,28 @@
           const delay1 = grainSize * (1.0 - p1);
           const delay2 = grainSize * (1.0 - p2);
 
-          const idx1 = (writeIdx - Math.floor(delay1) + bufL.length) & mask;
-          const idx2 = (writeIdx - Math.floor(delay2) + bufL.length) & mask;
+          const pos1 = writeIdx - delay1 + bufL.length;
+          const base1 = Math.floor(pos1);
+          const frac1 = pos1 - base1;
+          const i1a = base1 & mask;
+          const i1b = (base1 + 1) & mask;
+
+          const pos2 = writeIdx - delay2 + bufL.length;
+          const base2 = Math.floor(pos2);
+          const frac2 = pos2 - base2;
+          const i2a = base2 & mask;
+          const i2b = (base2 + 1) & mask;
+
           const w1 = Math.sin(Math.PI * p1);
           const w2 = Math.sin(Math.PI * p2);
 
-          outL[i] = bufL[idx1] * w1 + bufL[idx2] * w2;
-          outR[i] = bufR[idx1] * w1 + bufR[idx2] * w2;
+          const s1L = bufL[i1a] + (bufL[i1b] - bufL[i1a]) * frac1;
+          const s2L = bufL[i2a] + (bufL[i2b] - bufL[i2a]) * frac2;
+          outL[i] = s1L * w1 + s2L * w2;
+
+          const s1R = bufR[i1a] + (bufR[i1b] - bufR[i1a]) * frac1;
+          const s2R = bufR[i2a] + (bufR[i2b] - bufR[i2a]) * frac2;
+          outR[i] = s1R * w1 + s2R * w2;
 
           phase += (pitchRatio - 1.0) / grainSize;
           if (phase < 0) phase += 1.0;
@@ -1060,6 +1082,8 @@
 <!-- ========== INICIO BLOQUE 9 ========== -->
     let buffersPorPista = {};
     let fuentesActivas = {};
+    let nodoMezclaPitch = null;
+    let nodoPitchUnico = null;
     let tiempoInicioContexto = 0;
     let offsetPausa = 0;
     let duracionTotalPistas = 0;
@@ -1116,23 +1140,29 @@
       const instanteArranque = audioCtx.currentTime + 0.03;
       tiempoInicioContexto = instanteArranque;
 
+      if (!nodoMezclaPitch) {
+        nodoMezclaPitch = audioCtx.createGain();
+      }
+      try { nodoMezclaPitch.disconnect(); } catch (e) {}
+
+      if (semitonosActuales === 0) {
+        nodoMezclaPitch.connect(audioCtx.destination);
+      } else {
+        if (!nodoPitchUnico) {
+          nodoPitchUnico = crearProcesadorPitch(audioCtx);
+        }
+        if (nodoPitchUnico.limpiarBuffer) nodoPitchUnico.limpiarBuffer();
+        nodoMezclaPitch.connect(nodoPitchUnico);
+        nodoPitchUnico.connect(audioCtx.destination);
+      }
+
       listaIds.forEach(id => {
         const buf = buffersPorPista[id];
         if (!buf) return;
 
         const source = audioCtx.createBufferSource();
         source.buffer = buf;
-
-        if (semitonosActuales === 0) {
-          source.connect(audioCtx.destination);
-        } else {
-          if (!nodosPitchPorPista[id]) {
-            nodosPitchPorPista[id] = crearProcesadorPitch(audioCtx);
-          }
-          source.connect(nodosPitchPorPista[id]);
-          nodosPitchPorPista[id].connect(audioCtx.destination);
-        }
-
+        source.connect(nodoMezclaPitch);
         source.start(instanteArranque, offsetPausa);
         fuentesActivas[id] = source;
       });
@@ -1295,17 +1325,29 @@
     });
 <!-- ========== FIN BLOQUE 9 ========== -->
 
-<!-- ========== INICIO BLOQUE 10 ========== -->
+<!-- ========== INICIO BLOQUE 10A ========== -->
+    function bloquearControlesReproduccion(bloquear, textoBoton = "") {
+      const btnMix = document.getElementById("btnToggleMix");
+      if (btnMix) {
+        btnMix.disabled = bloquear;
+        if (bloquear && textoBoton) {
+          btnMix.innerHTML = `<span>${textoBoton}</span>`;
+        }
+      }
+      document.querySelectorAll(".btn-toggle-pista").forEach(btn => {
+        btn.disabled = bloquear;
+      });
+    }
+
     async function cargarAudiosSecuencialmente(colaDescargas) {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const btnMix = document.getElementById("btnToggleMix");
       const total = colaDescargas.length;
       let cargadas = 0;
 
+      bloquearControlesReproduccion(true, `⏳ Cargando pistas (0/${total})... Espera`);
+
       for (const item of colaDescargas) {
-        if (modoReproduccion === "ninguno" && btnMix) {
-          btnMix.innerHTML = `<span>⏳ Cargando audio (${cargadas}/${total})...</span>`;
-        }
+        bloquearControlesReproduccion(true, `⏳ Cargando pistas (${cargadas}/${total})... Espera`);
         try {
           const resp = await fetch(item.urlAudio, { headers: { "Bypass-Tunnel-Reminder": "true" } });
           const arrayBuf = await resp.arrayBuffer();
@@ -1317,18 +1359,12 @@
             duracionTotalPistas = audioBuf.duration;
             document.getElementById("tiempoTotal").innerText = formatearTiempo(duracionTotalPistas);
           }
-
-          if (modoReproduccion === "mix") {
-            const chk = document.querySelector(`.chk-pista[value="${item.pistaId}"]`);
-            if (chk && chk.checked) {
-              reproducirMix();
-            }
-          }
         } catch (err) {
           console.error("Error decodificando pista:", item.pistaId, err);
         }
       }
 
+      bloquearControlesReproduccion(false);
       actualizarBotonesVisuales();
     }
 
@@ -1465,13 +1501,16 @@
       if (!modoLocal && !buffersOnnx) {
         cargarAudiosSecuencialmente(colaDescargas);
       } else {
+        bloquearControlesReproduccion(false);
         actualizarBotonesVisuales();
       }
 
       if (timerCursor) clearInterval(timerCursor);
       timerCursor = setInterval(actualizarProgresoVisual, 60);
     }
+<!-- ========== FIN BLOQUE 10A ========== -->
 
+<!-- ========== INICIO BLOQUE 10B ========== -->
     async function analizarSinInternet() {
       const fileInput = document.getElementById("archivoAudio");
       const estado = document.getElementById("estado");
@@ -1527,7 +1566,7 @@
         estado.innerText = "❌ No se pudo decodificar este archivo de audio localmente.";
       }
     }
-<!-- ========== FIN BLOQUE 10 ========== -->
+<!-- ========== FIN BLOQUE 10B ========== -->
 
 <!-- ========== INICIO BLOQUE 11 ========== -->
     function exportarBufferAWav(audioBuffer) {
@@ -1622,9 +1661,18 @@
         for (let i = 0; i < len; i++) {
           const p1 = phase;
           const p2 = (phase + 0.5) % 1.0;
-          const idx1 = Math.max(0, Math.min(len - 1, i - Math.floor(grainSize * (1.0 - p1))));
-          const idx2 = Math.max(0, Math.min(len - 1, i - Math.floor(grainSize * (1.0 - p2))));
-          outData[i] = inData[idx1] * Math.sin(Math.PI * p1) + inData[idx2] * Math.sin(Math.PI * p2);
+
+          const pos1 = Math.max(0, Math.min(len - 1.001, i - grainSize * (1.0 - p1)));
+          const base1 = Math.floor(pos1);
+          const frac1 = pos1 - base1;
+          const s1 = inData[base1] + (inData[base1 + 1] - inData[base1]) * frac1;
+
+          const pos2 = Math.max(0, Math.min(len - 1.001, i - grainSize * (1.0 - p2)));
+          const base2 = Math.floor(pos2);
+          const frac2 = pos2 - base2;
+          const s2 = inData[base2] + (inData[base2 + 1] - inData[base2]) * frac2;
+
+          outData[i] = s1 * Math.sin(Math.PI * p1) + s2 * Math.sin(Math.PI * p2);
           phase += (pitchRatio - 1.0) / grainSize;
           if (phase < 0) phase += 1.0;
           if (phase >= 1.0) phase -= 1.0;
