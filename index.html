@@ -1825,7 +1825,7 @@
     }
 
     const URL_MODELO_DEMUCS_ONNX = [
-      "https:", "", "huggingface.co", "sevagh", "demucs-onnx", "resolve", "main", "htdemucs.onnx"
+      "https:", "", "huggingface.co", "kreiners", "htdemucs-fp16-web-onnx", "resolve", "main", "htdemucs_fp16.onnx"
     ].join("/");
 
     async function prepararMotoresDemucs(estadoEl) {
@@ -1834,22 +1834,22 @@
       if (ganadorMotor === "gpu" && sesionGpu) return;
 
       if (!modeloBufferCache) {
-        const cacheName = "geoseparador-onnx-v3";
+        const cacheName = "geoseparador-onnx-v2";
         if ("caches" in window) {
           const cache = await caches.open(cacheName);
           const cachedResp = await cache.match(URL_MODELO_DEMUCS_ONNX);
           if (cachedResp) {
-            estadoEl.innerText = "⚡ Cargando motor IA Studio desde caché local...";
+            estadoEl.innerText = "⚡ Cargando motor IA desde caché local...";
             modeloBufferCache = await cachedResp.arrayBuffer();
           } else {
-            estadoEl.innerText = "⬇️ Descargando motor IA Demucs Studio (~160 MB, solo la 1ra vez)...";
+            estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB, solo la 1ra vez)...";
             const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
             if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
             await cache.put(URL_MODELO_DEMUCS_ONNX, resp.clone());
             modeloBufferCache = await resp.arrayBuffer();
           }
         } else {
-          estadoEl.innerText = "⬇️ Descargando motor IA Demucs Studio...";
+          estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB)...";
           const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
           if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
           modeloBufferCache = await resp.arrayBuffer();
@@ -1863,7 +1863,7 @@
       ort.env.wasm.numThreads = hilosCpuCache;
 
       if (!sesionCpu) {
-        estadoEl.innerText = `⚙️ Preparando CPU Studio (${hilosCpuCache} núcleos)...`;
+        estadoEl.innerText = `⚙️ Preparando CPU (${hilosCpuCache} núcleos)...`;
         await new Promise(r => setTimeout(r, 30));
         sesionCpu = await ort.InferenceSession.create(modeloBufferCache, {
           executionProviders: ["wasm"],
@@ -1941,11 +1941,163 @@
 
       return await sesionCpu.run(feeds);
     }
-
-    function calcularStftDemucs() { return null; }
 <!-- ========== FIN BLOQUE 13 ========== -->
 
 <!-- ========== INICIO BLOQUE 14 ========== -->
+    const STFT_CACHE = (() => {
+      const nFft = 4096;
+      const win = new Float32Array(nFft);
+      const cosTable = new Float32Array(nFft);
+      const sinTable = new Float32Array(nFft);
+      for (let i = 0; i < nFft; i++) {
+        win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / nFft);
+        const ang = (-2 * Math.PI * i) / nFft;
+        cosTable[i] = Math.cos(ang);
+        sinTable[i] = Math.sin(ang);
+      }
+      return { nFft, win, cosTable, sinTable };
+    })();
+
+    function fftRadix2Core(re, im, inv) {
+      const { cosTable, sinTable } = STFT_CACHE;
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          let tr = re[i]; re[i] = re[j]; re[j] = tr;
+          let ti = im[i]; im[i] = im[j]; im[j] = ti;
+        }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const half = len >> 1;
+        const step = n / len;
+        for (let i = 0; i < n; i += len) {
+          for (let j = 0; j < half; j++) {
+            const idx = j * step;
+            const wr = cosTable[idx];
+            const wi = inv ? -sinTable[idx] : sinTable[idx];
+            const k = i + j;
+            const l = k + half;
+            const tr = wr * re[l] - wi * im[l];
+            const ti = wr * im[l] + wi * re[l];
+            re[l] = re[k] - tr;
+            im[l] = im[k] - ti;
+            re[k] += tr;
+            im[k] += ti;
+          }
+        }
+      }
+    }
+
+    function calcularStftDemucs(inL, inR, chunkLen) {
+      const { nFft, win } = STFT_CACHE;
+      const hop = 1024;
+      const numBins = 2048;
+      const numFrames = 336;
+      const pad = nFft / 2;
+      const paddedLen = chunkLen + nFft;
+
+      const padL = new Float32Array(paddedLen);
+      const padR = new Float32Array(paddedLen);
+      for (let i = 0; i < pad; i++) {
+        padL[i] = inL[pad - i] || 0;
+        padR[i] = inR[pad - i] || 0;
+        padL[pad + chunkLen + i] = inL[chunkLen - 2 - i] || 0;
+        padR[pad + chunkLen + i] = inR[chunkLen - 2 - i] || 0;
+      }
+      padL.set(inL, pad);
+      padR.set(inR, pad);
+
+      const xOut = new Float32Array(4 * numBins * numFrames);
+      const re = new Float32Array(nFft);
+      const im = new Float32Array(nFft);
+      const escala = 1.0 / Math.sqrt(nFft);
+
+      for (let ch = 0; ch < 2; ch++) {
+        const sig = ch === 0 ? padL : padR;
+        const chOffset = ch * 2 * numBins * numFrames;
+        for (let f = 0; f < numFrames; f++) {
+          const offset = f * hop;
+          for (let i = 0; i < nFft; i++) {
+            re[i] = (sig[offset + i] || 0) * win[i];
+            im[i] = 0;
+          }
+          fftRadix2Core(re, im, false);
+          for (let b = 0; b < numBins; b++) {
+            const pos = b * numFrames + f;
+            xOut[chOffset + pos] = re[b] * escala;
+            xOut[chOffset + numBins * numFrames + pos] = im[b] * escala;
+          }
+        }
+      }
+      return xOut;
+    }
+
+    function reconstruirStemsCompletos(results, session, chunkLen) {
+      const { nFft, win } = STFT_CACHE;
+      const hop = 1024;
+      const numBins = 2048;
+      const numFrames = 336;
+      const pad = nFft / 2;
+      const paddedLen = chunkLen + nFft;
+
+      const timeName = session.outputNames.find(n => results[n].dims.length === 4 && results[n].dims[3] === chunkLen)
+        || session.outputNames[session.outputNames.length - 1];
+      const specName = session.outputNames.find(n => results[n].dims.length === 5 || (results[n].dims.length === 4 && results[n].dims[2] === numBins));
+
+      const timeData = results[timeName].data;
+      if (!specName) return timeData;
+
+      const specData = results[specName].data;
+      const finalOut = new Float32Array(4 * 2 * chunkLen);
+      const re = new Float32Array(nFft);
+      const im = new Float32Array(nFft);
+      const escalaInv = 1.0 / Math.sqrt(nFft);
+
+      for (let s = 0; s < 4; s++) {
+        for (let ch = 0; ch < 2; ch++) {
+          const sigAccum = new Float32Array(paddedLen);
+          const winAccum = new Float32Array(paddedLen);
+          const specBase = ((s * 2 + ch) * 2) * numBins * numFrames;
+
+          for (let f = 0; f < numFrames; f++) {
+            re.fill(0);
+            im.fill(0);
+            for (let b = 0; b < numBins; b++) {
+              const pos = b * numFrames + f;
+              const rVal = specData[specBase + pos];
+              const iVal = specData[specBase + numBins * numFrames + pos];
+              re[b] = rVal;
+              im[b] = iVal;
+              if (b > 0) {
+                re[nFft - b] = rVal;
+                im[nFft - b] = -iVal;
+              }
+            }
+            fftRadix2Core(re, im, true);
+            const offset = f * hop;
+            for (let i = 0; i < nFft; i++) {
+              const w = win[i];
+              sigAccum[offset + i] += (re[i] * escalaInv) * w;
+              winAccum[offset + i] += w * w;
+            }
+          }
+
+          const outBase = (s * 2 + ch) * chunkLen;
+          for (let i = 0; i < chunkLen; i++) {
+            const pIdx = pad + i;
+            const specSample = winAccum[pIdx] > 1e-8 ? (sigAccum[pIdx] / winAccum[pIdx]) : 0;
+            finalOut[outBase + i] = timeData[outBase + i] + specSample;
+          }
+        }
+      }
+      return finalOut;
+    }
+<!-- ========== FIN BLOQUE 14 ========== -->
+
+<!-- ========== INICIO BLOQUE 15 ========== -->
     async function remuestrearA44100Estereo(audioBuffer) {
       const targetSr = 44100;
       const totalSamples = Math.ceil(audioBuffer.duration * targetSr);
@@ -1974,6 +2126,11 @@
       document.getElementById("cajaProgreso").style.display = "flex";
       actualizarBarraCarga(5);
       iniciarCronometroCarga();
+
+      let bloqueoPantalla = null;
+      try {
+        if ("wakeLock" in navigator) bloqueoPantalla = await navigator.wakeLock.request("screen");
+      } catch (e) {}
 
       try {
         const archivo = fileInput.files[0];
@@ -2004,13 +2161,13 @@
         const overlap = Math.floor(sr * 1.0);
         const step = chunkLen - overlap;
 
-        const outStems = {
+        let outStems = {
           drums:  [new Float32Array(lenTotal), new Float32Array(lenTotal)],
           bass:   [new Float32Array(lenTotal), new Float32Array(lenTotal)],
           other:  [new Float32Array(lenTotal), new Float32Array(lenTotal)],
           vocals: [new Float32Array(lenTotal), new Float32Array(lenTotal)]
         };
-        const pesos = new Float32Array(lenTotal);
+        let pesos = new Float32Array(lenTotal);
         const ordenSalidas = ["drums", "bass", "other", "vocals"];
 
         const totalPasos = Math.max(1, Math.ceil(lenTotal / step));
@@ -2065,9 +2222,7 @@
           }
 
           const results = await ejecutarFragmentoAuto(feeds, pasoActual);
-          const outName = session.outputNames.find(n => results[n].dims.length === 4 && results[n].dims[3] === chunkLen)
-            || session.outputNames[session.outputNames.length - 1];
-          const outTensor = results[outName].data;
+          const outTensor = reconstruirStemsCompletos(results, session, chunkLen);
 
           for (let i = 0; i < chunkLen; i++) {
             const idx = start + i;
@@ -2103,6 +2258,9 @@
           ondas4[stemName] = { vacia: false, barras: analizarAudioBufferLocal(buf).barras };
         }
 
+        outStems = null;
+        pesos = null;
+
         detenerCronometroCarga();
         actualizarBarraCarga(100);
 
@@ -2132,11 +2290,13 @@
         const detalle = (err && err.message) ? err.message : String(err);
         estado.innerText = "❌ Error ejecutando IA en el navegador: " + detalle;
         btnOnnx.disabled = false;
+      } finally {
+        if (bloqueoPantalla) { try { bloqueoPantalla.release(); } catch (e) {} }
       }
     }
-<!-- ========== FIN BLOQUE 14 ========== -->
+<!-- ========== FIN BLOQUE 15 ========== -->
 
-<!-- ========== INICIO BLOQUE 15 ========== -->
+<!-- ========== INICIO BLOQUE 16 ========== -->
     async function enviarAudio() {
       const baseUrl = inputUrl.value.trim().replace(/\/$/, "");
       const fileInput = document.getElementById("archivoAudio");
@@ -2260,4 +2420,4 @@
   </script>
 </body>
 </html>
-<!-- ========== FIN BLOQUE 15 ========== -->
+<!-- ========== FIN BLOQUE 16 ========== -->
