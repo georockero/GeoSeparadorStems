@@ -1,0 +1,1752 @@
+<!-- ========== INICIO BLOQUE 1 DE 5 ========== -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Separador de Pistas + Pitch Shift & Metrónomo</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#121212" />
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121212;
+      color: #f0f0f0;
+      padding: 15px 20px;
+      margin: 0;
+      box-sizing: border-box;
+    }
+    .contenedor-principal {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h2 {
+      margin: 0 0 4px 0;
+      text-align: center;
+      color: #4ade80;
+      font-size: 21px;
+    }
+    .seccion-box {
+      background: #1e1e1e;
+      border: 2px solid #333;
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .titulo-seccion {
+      margin: 0 0 10px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #333;
+      color: #93c5fd;
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge-modo {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      background: #334155;
+      color: #e2e8f0;
+      text-transform: none;
+    }
+    .bloque-centrado {
+      max-width: 540px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    label.titulo-campo {
+      display: block;
+      margin-top: 10px;
+      font-size: 14px;
+      color: #aaa;
+    }
+    input[type="text"], input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #2a2a2a;
+      color: #fff;
+      box-sizing: border-box;
+    }
+    .botones-carga {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button.btn-principal {
+      width: 100%;
+      padding: 13px;
+      background: #22c55e;
+      color: #000;
+      font-weight: bold;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.btn-principal:hover { background: #16a34a; color: #fff; }
+    button.btn-offline {
+      width: 100%;
+      padding: 12px;
+      background: #0284c7;
+      color: #fff;
+      font-weight: bold;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.btn-offline:hover { background: #0369a1; }
+    button:disabled { background: #555 !important; color: #999 !important; cursor: not-allowed; }
+
+    #estado {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 14px;
+      color: #fbbf24;
+    }
+    .fila-progreso-carga {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      width: 100%;
+    }
+    .progreso-carga-box {
+      flex: 1;
+      background: #475569;
+      border-radius: 8px;
+      height: 20px;
+      overflow: hidden;
+      border: 1px solid #64748b;
+      position: relative;
+    }
+    .progreso-carga-barra {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      transition: width 0.4s ease;
+    }
+    .progreso-carga-texto {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+    .cronometro-carga {
+      background: #262626;
+      border: 1px solid #475569;
+      color: #4ade80;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .zona-resultados {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .acciones-rapidas {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .acciones-rapidas span {
+      color: #60a5fa;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .barra-cursor-box {
+      background: #171717;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+    .tiempo-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"].cursor-tiempo {
+      width: 100%;
+      accent-color: #4ade80;
+      cursor: pointer;
+      margin: 0;
+    }
+<!-- ========== FIN BLOQUE 1 DE 5 ========== -->
+
+<!-- ========== INICIO BLOQUE 2 DE 5 ========== -->
+    .lista-pistas {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+      width: 100%;
+    }
+    .fila-pista {
+      background: #262626;
+      border: 1px solid #383838;
+      border-radius: 7px;
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .fila-pista.reproduciendo {
+      border-color: #38bdf8;
+      background: #172533;
+    }
+    .fila-pista input[type="checkbox"] {
+      transform: scale(1.2);
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+    .info-pista {
+      min-width: 105px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .onda-contenedor {
+      flex: 1;
+      height: 26px;
+      background: #171717;
+      border-radius: 5px;
+      padding: 2px 5px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .barra-onda {
+      flex: 1;
+      background: #64748b;
+      border-radius: 2px;
+      min-height: 2px;
+      transition: background 0.1s;
+    }
+    .barra-onda.activa { background: #cbd5e1; }
+    .controles-fila {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .btn-icono {
+      width: 32px;
+      height: 28px;
+      border: none;
+      border-radius: 5px;
+      color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .btn-icono svg { width: 18px; height: 18px; fill: currentColor; }
+    .btn-play-azul { background: #0284c7; }
+    .btn-play-azul:hover { background: #0369a1; }
+    .btn-stop-rojo { background: #dc2626; }
+    .btn-stop-rojo:hover { background: #b91c1c; }
+    .btn-pausa-claro { background: #4ade80; color: #052e16; }
+    .btn-pausa-claro:hover { background: #22c55e; }
+
+    .btn-descarga-indiv {
+      height: 28px;
+      background: #334155;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-descarga-indiv:hover { background: #475569; }
+
+    .info-musical-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .chip-musical {
+      background: #262626;
+      border: 1px solid #475569;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip-musical span { color: #4ade80; font-weight: 700; }
+    .btn-metronomo {
+      background: #334155;
+      border: 1px solid #64748b;
+      color: #fff;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn-metronomo.activo { background: #15803d; border-color: #4ade80; }
+    .led-metro {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+      display: inline-block;
+    }
+    .led-metro.pulso-normal { background: #ef4444; box-shadow: 0 0 8px #ef4444; transform: scale(1.2); }
+
+    .zona-dos-columnas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      margin-top: 6px;
+    }
+    @media (max-width: 768px) {
+      .zona-dos-columnas { grid-template-columns: 1fr; }
+    }
+    .sub-bloque {
+      background: #171717;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      box-sizing: border-box;
+    }
+    .fila-tono-superior {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fila-tono-inferior {
+      display: flex;
+      justify-content: center;
+      border-top: 1px solid #262626;
+      padding-top: 6px;
+    }
+    .controles-tono { display: flex; align-items: center; gap: 6px; }
+    .btn-tono {
+      background: #334155;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      width: 30px;
+      height: 28px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-tono:hover { background: #475569; }
+    .valor-tono { min-width: 65px; text-align: center; font-weight: 700; font-size: 13px; color: #38bdf8; }
+    .btn-reset-tono {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #94a3b8;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .fila-controles-mix { display: flex; gap: 8px; width: 100%; }
+    button.btn-toggle-mix {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button.btn-toggle-mix svg, button.btn-pausa-mix svg { width: 18px; height: 18px; fill: currentColor; }
+    button.btn-pausa-mix {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* Selector de formato MP3 / WAV */
+    .selector-formato-box {
+      background: #171717;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .opciones-formato {
+      display: flex;
+      gap: 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .opciones-formato label {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .opciones-formato input[type="radio"] {
+      accent-color: #22c55e;
+      transform: scale(1.15);
+      cursor: pointer;
+    }
+
+    a.btn-dl, button.btn-dl {
+      display: block;
+      width: 100%;
+      color: #fff;
+      text-decoration: none;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      margin-bottom: 9px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+    button.btn-karaoke { background: #7c3aed; }
+    button.btn-karaoke:hover { background: #6d28d9; }
+    button.btn-bt-guit { background: #2563eb; }
+    button.btn-bt-guit:hover { background: #1d4ed8; }
+    button.btn-bt-guit-voz { background: #0d9488; }
+    button.btn-bt-guit-voz:hover { background: #0f766e; }
+    button.btn-mix-dl { background: #0891b2; }
+    button.btn-mix-dl:hover { background: #0e7490; }
+    button.btn-zip { background: #d97706; }
+    button.btn-zip:hover { background: #b45309; }
+    button.btn-offline-dl { background: #16a34a; }
+    button.btn-offline-dl:hover { background: #15803d; }
+  </style>
+</head>
+<!-- ========== FIN BLOQUE 2 DE 5 ========== -->
+<!-- ========== INICIO BLOQUE 3 DE 5 ========== -->
+<body>
+  <div class="contenedor-principal">
+    <h2>🎧 Separador de Pistas + Pitch Shift & Metrónomo</h2>
+
+    <!-- SECCIÓN 1: CARGA -->
+    <div class="seccion-box" id="seccionCarga">
+      <div class="titulo-seccion">
+        <span>1. Carga de Canción</span>
+        <span class="badge-modo" id="badgeConexion">🌐 Listo</span>
+      </div>
+      <div class="bloque-centrado">
+        <label class="titulo-campo">Enlace del servidor (Google Colab / Hugging Face):</label>
+        <input type="text" id="urlServidor" placeholder="Pega aquí tu enlace del servidor" />
+
+        <label class="titulo-campo">Elige tu canción (MP3 o WAV):</label>
+        <input type="file" id="archivoAudio" accept=".mp3,.wav,audio/*" />
+
+        <div class="botones-carga">
+          <button class="btn-principal" id="btnProcesar" onclick="enviarAudio()">
+            🧠 Separar 6 Pistas con IA (Requiere Internet)
+          </button>
+          <button class="btn-offline" id="btnOffline" onclick="analizarSinInternet()">
+            ⚡ Analizar Sin Internet (BPM, Tono, Metrónomo y Pitch Shift)
+          </button>
+        </div>
+
+        <div id="estado"></div>
+        <div class="fila-progreso-carga" id="cajaProgreso">
+          <div class="progreso-carga-box">
+            <div class="progreso-carga-barra" id="barraProgreso"></div>
+            <div class="progreso-carga-texto" id="textoProgreso">0%</div>
+          </div>
+          <div class="cronometro-carga" id="cronometroCarga">⏱️ 00:00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ZONA DE RESULTADOS -->
+    <div class="zona-resultados" id="panelDescargas">
+
+      <!-- SECCIÓN 2: REPRODUCCIÓN -->
+      <div class="seccion-box" id="seccionReproduccion">
+        <div class="titulo-seccion">
+          <span>2. Reproducción, Metrónomo y Tono</span>
+          <span class="badge-modo" id="badgeModoActivo">Modo IA</span>
+        </div>
+
+        <div class="info-musical-bar">
+          <div class="chip-musical">⏱️ Tempo Base: <span id="valorBpm">-- BPM</span></div>
+          <div class="chip-musical">📈 BPM en vivo: <span id="valorBpmVivo">-- BPM</span></div>
+          <div class="chip-musical">🎼 Tonalidad original: <span id="valorTonalidad">--</span></div>
+          <button class="btn-metronomo" id="btnMetronomo" onclick="alternarMetronomo()">
+            <span class="led-metro" id="ledMetro"></span>
+            <span id="textoMetro">🥁 Metrónomo: OFF</span>
+          </button>
+        </div>
+
+        <div class="acciones-rapidas" id="barraAccionesRapidas">
+          <span onclick="marcarTodas(true)">Marcar todas</span>
+          <span onclick="marcarTodas(false)">Desmarcar todas</span>
+        </div>
+
+        <div class="barra-cursor-box">
+          <div class="tiempo-info">
+            <span id="labelModoReproduccion">Detenido</span>
+            <span><span id="tiempoActual">00:00</span> / <span id="tiempoTotal">00:00</span></span>
+          </div>
+          <input type="range" id="cursorTiempo" class="cursor-tiempo" min="0" max="100" step="0.1" value="0" />
+        </div>
+
+        <div class="lista-pistas" id="contenedorListaPistas"></div>
+
+        <!-- Dos bloques lado a lado -->
+        <div class="zona-dos-columnas">
+          <div class="sub-bloque">
+            <div class="fila-controles-mix">
+              <button id="btnToggleMix" class="btn-toggle-mix btn-play-azul" onclick="alternarMix()">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Reproducir mezcla (mix)</span>
+              </button>
+              <button class="btn-pausa-mix btn-pausa-claro" onclick="pausarTodo()" title="Pausar mezcla">
+                <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <span>Pausa</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="sub-bloque">
+            <div class="fila-tono-superior">
+              <span style="font-size: 13px; font-weight: 600;">🎚️ Alterar Tono (Semitonos):</span>
+              <div class="controles-tono">
+                <button class="btn-tono" onclick="cambiarTono(-1)" title="Bajar 1 semitono">-</button>
+                <div class="valor-tono" id="textoSemitonos">0 st</div>
+                <button class="btn-tono" onclick="cambiarTono(1)" title="Subir 1 semitono">+</button>
+                <button class="btn-reset-tono" onclick="reiniciarTono()">Reset</button>
+              </div>
+            </div>
+            <div class="fila-tono-inferior">
+              <div class="chip-musical">🎹 Tono actual: <span id="valorTonalidadActual">--</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 3: DESCARGAS -->
+      <div class="seccion-box" id="seccionDescargas">
+        <div class="titulo-seccion">3. Descargas</div>
+        <div class="bloque-centrado" id="contenedorBotonesDescargaOnline">
+          <div class="selector-formato-box">
+            <span style="font-size: 13px; font-weight: 600; color: #cbd5e1;">💾 Formato de descarga:</span>
+            <div class="opciones-formato">
+              <label>
+                <input type="radio" name="formatoDescarga" value="mp3" checked onchange="actualizarEnlacesDescargaIndividual()" />
+                <span>.MP3 (320 kbps)</span>
+              </label>
+              <label>
+                <input type="radio" name="formatoDescarga" value="wav" onchange="actualizarEnlacesDescargaIndividual()" />
+                <span>.WAV (Estudio)</span>
+              </label>
+            </div>
+          </div>
+
+          <button class="btn-dl btn-karaoke" onclick="descargarPresetMezcla('sin_voz')">
+            🎤 Descargar sin voz (Karaoke)
+          </button>
+
+          <button class="btn-dl btn-bt-guit" onclick="descargarPresetMezcla('sin_guitarra')">
+            🎸 Descargar backing track (sin guitarra)
+          </button>
+
+          <button class="btn-dl btn-bt-guit-voz" onclick="descargarPresetMezcla('sin_guitarra_voz')">
+            🎶 Descargar backing track (sin guitarra y sin voz)
+          </button>
+
+          <button class="btn-dl btn-mix-dl" onclick="descargarPistaCombinada()">
+            🎛️ Descargar mezcla (mix)
+          </button>
+
+          <button class="btn-dl btn-zip" onclick="descargarPistasSeparadas()">
+            📦 Descargar pistas seleccionadas en carpeta .zip
+          </button>
+        </div>
+
+        <div class="bloque-centrado" id="contenedorBotonesDescargaOffline" style="display: none;">
+          <button class="btn-dl btn-offline-dl" id="btnDescargarOffline" onclick="descargarAudioOfflineTranspuesto()">
+            ⬇️ Descargar canción con tono alterado (Sin Internet - WAV Estudio)
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+<!-- ========== FIN BLOQUE 3 DE 5 ========== -->
+
+<!-- ========== INICIO BLOQUE 4 de 5 ========== -->
+  <script>
+    const inputUrl = document.getElementById("urlServidor");
+    inputUrl.value = localStorage.getItem("colab_url") || "";
+    inputUrl.addEventListener("input", () => localStorage.setItem("colab_url", inputUrl.value.trim()));
+
+    let jobActual = "";
+    let urlActual = "";
+    let nombreActual = "";
+    let esModoOffline = false;
+    let audioBufferOffline = null;
+    let audiosPorPista = {};
+    let nodosPitchPorPista = {};
+    let audioCtx = null;
+    let modoReproduccion = "ninguno";
+    let pistaIndividualActiva = "";
+    let timerCursor = null;
+    let timerProgreso = null;
+    let timerCronometroCarga = null;
+    let semitonosActuales = 0;
+    let tonalidadOriginal = "C Mayor";
+    let bpmBaseDetectado = 120;
+
+    let metronomoActivo = false;
+    let listaBeatsSegundos = [];
+    let ultimoBeatProgramado = -1;
+
+    const ESCALA_NOTAS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const SVG_PLAY  = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    const SVG_STOP  = '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>';
+    const SVG_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+    const CATALOGO_PISTAS = [
+      { id: "guitar", nombre: "🎸 Guitarra", etiqueta: "Guitar" },
+      { id: "bass",   nombre: "🎸 Bajo",     etiqueta: "Bass" },
+      { id: "drums",  nombre: "🥁 Batería",  etiqueta: "Drums" },
+      { id: "vocals", nombre: "🎤 Voz",      etiqueta: "Vocals" },
+      { id: "piano",  nombre: "🎹 Piano",    etiqueta: "Piano" },
+      { id: "other",  nombre: "🎶 Otros",    etiqueta: "Other" }
+    ];
+
+    function obtenerFormatoSeleccionado() {
+      const radio = document.querySelector('input[name="formatoDescarga"]:checked');
+      return radio ? radio.value : "mp3";
+    }
+
+    function actualizarEstadoRed() {
+      const badge = document.getElementById("badgeConexion");
+      if (navigator.onLine) {
+        badge.innerText = "🌐 Con Internet";
+        badge.style.color = "#4ade80";
+      } else {
+        badge.innerText = "📴 Sin Internet (Modo Offline disponible)";
+        badge.style.color = "#fbbf24";
+      }
+    }
+    window.addEventListener("online", actualizarEstadoRed);
+    window.addEventListener("offline", actualizarEstadoRed);
+    actualizarEstadoRed();
+
+    function programarClicMetronomoEnTiempo(retrasoSegundos) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const tInicio = audioCtx.currentTime + Math.max(0, retrasoSegundos);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(920, tInicio);
+      gain.gain.setValueAtTime(0.28, tInicio);
+      gain.gain.exponentialRampToValueAtTime(0.001, tInicio + 0.055);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(tInicio);
+      osc.stop(tInicio + 0.06);
+
+      setTimeout(() => {
+        const led = document.getElementById("ledMetro");
+        if (led) {
+          led.className = "led-metro pulso-normal";
+          setTimeout(() => { led.className = "led-metro"; }, 85);
+        }
+      }, Math.max(0, retrasoSegundos * 1000));
+    }
+
+    function alternarMetronomo() {
+      metronomoActivo = !metronomoActivo;
+      const btn = document.getElementById("btnMetronomo");
+      const txt = document.getElementById("textoMetro");
+      if (metronomoActivo) {
+        btn.classList.add("activo");
+        txt.innerText = "🥁 Metrónomo: ON";
+        ultimoBeatProgramado = -1;
+      } else {
+        btn.classList.remove("activo");
+        txt.innerText = "🥁 Metrónomo: OFF";
+      }
+    }
+
+    function analizarAudioBufferLocal(audioBuffer) {
+      const sr = audioBuffer.sampleRate;
+      const data = audioBuffer.getChannelData(0);
+      const duracion = audioBuffer.duration;
+
+      const puntos = 60;
+      const tamBloque = Math.floor(data.length / puntos);
+      const picos = [];
+      for (let i = 0; i < puntos; i++) {
+        let maxP = 0;
+        const inicio = i * tamBloque;
+        const fin = Math.min(data.length, inicio + tamBloque);
+        for (let j = inicio; j < fin; j += 16) {
+          const val = Math.abs(data[j]);
+          if (val > maxP) maxP = val;
+        }
+        picos.push(maxP);
+      }
+      const maxGlobal = Math.max(...picos) || 1;
+      const barras = picos.map(p => Math.max(6, Math.min(100, Math.round((p / maxGlobal) * 100))));
+
+      const hop = Math.floor(sr * 0.01);
+      const energias = [];
+      for (let i = 0; i < data.length - hop; i += hop) {
+        let suma = 0;
+        for (let j = 0; j < hop; j += 2) suma += data[i + j] * data[i + j];
+        energias.push(Math.sqrt(suma / (hop / 2)));
+      }
+
+      const flujos = [];
+      for (let i = 1; i < energias.length; i++) {
+        flujos.push(Math.max(0, energias[i] - energias[i - 1]));
+      }
+
+      const minLag = Math.floor((60 / 175) / 0.01);
+      const maxLag = Math.floor((60 / 70) / 0.01);
+      let mejorLag = Math.floor((60 / 120) / 0.01);
+      let mejorCorr = -1;
+
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        const limite = Math.min(flujos.length - lag, 4500);
+        for (let i = 0; i < limite; i++) corr += flujos[i] * flujos[i + lag];
+        if (corr > mejorCorr) {
+          mejorCorr = corr;
+          mejorLag = lag;
+        }
+      }
+
+      let bpm = Math.round(60 / (mejorLag * 0.01));
+      if (bpm < 75) bpm *= 2;
+      if (bpm > 175) bpm = Math.round(bpm / 2);
+
+      // Seguimiento dinámico del pulso real: detecta si el baterista acelera o frena ligeramente
+      const pasoBase = 60 / bpm;
+      let tActual = 0;
+      let maxPrimer = 0;
+      for (let idx = 0; idx < Math.min(150, flujos.length); idx++) {
+        if (flujos[idx] > maxPrimer) {
+          maxPrimer = flujos[idx];
+          tActual = idx * 0.01;
+        }
+      }
+
+      const beats = [];
+      let pasoDinamico = pasoBase;
+      while (tActual < duracion) {
+        const idxCentro = Math.round(tActual / 0.01);
+        let mejorIdx = idxCentro;
+        let maxLocal = -1;
+        // Ventana estrecha (+/- 30ms) para seguir micro-variaciones reales sin saltar a redobles
+        for (let k = Math.max(0, idxCentro - 3); k <= Math.min(flujos.length - 1, idxCentro + 3); k++) {
+          if (flujos[k] > maxLocal) {
+            maxLocal = flujos[k];
+            mejorIdx = k;
+          }
+        }
+        const tReal = (maxLocal > maxPrimer * 0.15) ? (mejorIdx * 0.01) : tActual;
+        if (beats.length > 0) {
+          const diff = tReal - beats[beats.length - 1];
+          if (diff > pasoBase * 0.85 && diff < pasoBase * 1.15) {
+            pasoDinamico = pasoDinamico * 0.7 + diff * 0.3;
+          }
+        }
+        beats.push(tReal);
+        tActual = tReal + pasoDinamico;
+      }
+
+      const chroma = new Float32Array(12);
+      const muestraAnalisis = Math.min(data.length, sr * 25);
+      const tamVentana = 4096;
+      for (let pos = 0; pos < muestraAnalisis - tamVentana; pos += tamVentana * 2) {
+        for (let nota = 0; nota < 12; nota++) {
+          for (let oct = 2; oct <= 4; oct++) {
+            const midi = 12 * (oct + 1) + nota;
+            const freq = 440 * Math.pow(2, (midi - 69) / 12);
+            const k = Math.round((tamVentana * freq) / sr);
+            const w = (2 * Math.PI * k) / tamVentana;
+            const cosW = Math.cos(w);
+            let q0 = 0, q1 = 0, q2 = 0;
+            for (let n = 0; n < tamVentana; n += 2) {
+              q0 = 2 * cosW * q1 - q2 + data[pos + n];
+              q2 = q1;
+              q1 = q0;
+            }
+            chroma[nota] += Math.sqrt(q1 * q1 + q2 * q2 - q1 * q2 * 2 * cosW);
+          }
+        }
+      }
+
+      const perfilMayor = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+      const perfilMenor = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+      let mejorScore = -Infinity;
+      let tonoDetectado = "C Mayor";
+
+      for (let i = 0; i < 12; i++) {
+        let sMay = 0, sMen = 0;
+        for (let j = 0; j < 12; j++) {
+          const val = chroma[(i + j) % 12];
+          sMay += val * perfilMayor[j];
+          sMen += val * perfilMenor[j];
+        }
+        if (sMay > mejorScore) { mejorScore = sMay; tonoDetectado = `${ESCALA_NOTAS[i]} Mayor`; }
+        if (sMen > mejorScore) { mejorScore = sMen; tonoDetectado = `${ESCALA_NOTAS[i]} Menor`; }
+      }
+
+      return { bpm, tono: tonoDetectado, barras, beats };
+    }
+<!-- ========== FIN BLOQUE 4 de 5 ========== -->
+
+<!-- ========== INICIO BLOQUE 5A ========== -->
+    function crearProcesadorPitch(ctx) {
+      const bufferSize = 8192;
+      const node = ctx.createScriptProcessor(bufferSize, 2, 2);
+      const bufL = new Float32Array(bufferSize * 4);
+      const bufR = new Float32Array(bufferSize * 4);
+      let writeIdx = 0;
+      let phase = 0;
+      const grainSize = 4096;
+
+      node.onaudioprocess = function(e) {
+        const inL = e.inputBuffer.getChannelData(0);
+        const inR = e.inputBuffer.getChannelData(1);
+        const outL = e.outputBuffer.getChannelData(0);
+        const outR = e.outputBuffer.getChannelData(1);
+
+        if (semitonosActuales === 0) {
+          outL.set(inL);
+          outR.set(inR);
+          return;
+        }
+
+        const pitchRatio = Math.pow(2, semitonosActuales / 12);
+        const mask = bufL.length - 1;
+
+        for (let i = 0; i < bufferSize; i++) {
+          bufL[writeIdx] = inL[i];
+          bufR[writeIdx] = inR[i];
+
+          const p1 = phase;
+          const p2 = (phase + 0.5) % 1.0;
+
+          // Lectura con avance relativo correcto: sube tono sin frenar ni acelerar el tiempo
+          const delay1 = grainSize * (1.0 - p1);
+          const delay2 = grainSize * (1.0 - p2);
+
+          const idx1 = (writeIdx - Math.floor(delay1) + bufL.length) & mask;
+          const idx2 = (writeIdx - Math.floor(delay2) + bufL.length) & mask;
+          const w1 = Math.sin(Math.PI * p1);
+          const w2 = Math.sin(Math.PI * p2);
+
+          outL[i] = bufL[idx1] * w1 + bufL[idx2] * w2;
+          outR[i] = bufR[idx1] * w1 + bufR[idx2] * w2;
+
+          phase += (pitchRatio - 1.0) / grainSize;
+          if (phase < 0) phase += 1.0;
+          if (phase >= 1.0) phase -= 1.0;
+          writeIdx = (writeIdx + 1) & mask;
+        }
+      };
+      return node;
+    }
+
+    function calcularTonalidadTranspuesta(tonoBase, delta) {
+      if (!tonoBase || tonoBase === "--") return "--";
+      const partes = tonoBase.split(" ");
+      const nota = partes[0];
+      const modo = partes[1] || "Mayor";
+      const idx = ESCALA_NOTAS.indexOf(nota);
+      if (idx === -1) return tonoBase;
+      const nuevoIdx = (idx + delta + 120) % 12;
+      return `${ESCALA_NOTAS[nuevoIdx]} ${modo}`;
+    }
+
+    function aplicarTonoEnAudios() {
+      if (modoReproduccion === "individual" && pistaIndividualActiva) {
+        const pos = obtenerTiempoActualReproduccion();
+        dispararPistasSincronizadas([pistaIndividualActiva], pos);
+      } else if (modoReproduccion === "mix") {
+        const pos = obtenerTiempoActualReproduccion();
+        const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
+        dispararPistasSincronizadas(sel, pos);
+      }
+    }
+
+    function cambiarTono(delta) {
+      semitonosActuales = Math.max(-6, Math.min(6, semitonosActuales + delta));
+      const signo = semitonosActuales > 0 ? "+" : "";
+      document.getElementById("textoSemitonos").innerText = `${signo}${semitonosActuales} st`;
+      document.getElementById("valorTonalidadActual").innerText = calcularTonalidadTranspuesta(tonalidadOriginal, semitonosActuales);
+      aplicarTonoEnAudios();
+      actualizarEnlacesDescargaIndividual();
+    }
+
+    function reiniciarTono() {
+      semitonosActuales = 0;
+      document.getElementById("textoSemitonos").innerText = "0 st";
+      document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
+      aplicarTonoEnAudios();
+      actualizarEnlacesDescargaIndividual();
+    }
+
+    function actualizarEnlacesDescargaIndividual() {
+      const fmt = obtenerFormatoSeleccionado();
+      document.querySelectorAll(".btn-descarga-indiv").forEach(btn => {
+        const archivo = btn.dataset.archivo;
+        if (archivo) {
+          btn.href = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(archivo)}?tono=${semitonosActuales}&formato=${fmt}`;
+          btn.innerText = `⬇️ ${fmt.toUpperCase()}`;
+        }
+      });
+    }
+
+    function actualizarBarraCarga(porcentaje) {
+      const caja = document.getElementById("cajaProgreso");
+      const barra = document.getElementById("barraProgreso");
+      const texto = document.getElementById("textoProgreso");
+      caja.style.display = "flex";
+      const val = Math.min(100, Math.max(0, Math.round(porcentaje)));
+      barra.style.width = `${val}%`;
+      texto.innerText = `${val}%`;
+    }
+
+    function formatearTiempo(seg) {
+      if (!isFinite(seg) || seg < 0) return "00:00";
+      const m = Math.floor(seg / 60);
+      const s = Math.floor(seg % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function iniciarCronometroCarga() {
+      const inicio = Date.now();
+      const elCrono = document.getElementById("cronometroCarga");
+      elCrono.innerText = "⏱️ 00:00";
+      if (timerCronometroCarga) clearInterval(timerCronometroCarga);
+      timerCronometroCarga = setInterval(() => {
+        const segTotales = Math.floor((Date.now() - inicio) / 1000);
+        elCrono.innerText = `⏱️ ${formatearTiempo(segTotales)}`;
+      }, 1000);
+    }
+
+    function detenerCronometroCarga() {
+      if (timerCronometroCarga) {
+        clearInterval(timerCronometroCarga);
+        timerCronometroCarga = null;
+      }
+    }
+<!-- ========== FIN BLOQUE 5A ========== -->
+
+<!-- ========== INICIO BLOQUE 5B ========== -->
+    let buffersPorPista = {};
+    let fuentesActivas = {};
+    let tiempoInicioContexto = 0;
+    let offsetPausa = 0;
+    let duracionTotalPistas = 0;
+
+    function actualizarBotonesVisuales() {
+      const btnMix = document.getElementById("btnToggleMix");
+      if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") {
+        btnMix.classList.remove("btn-play-azul");
+        btnMix.classList.add("btn-stop-rojo");
+        btnMix.innerHTML = `${SVG_STOP}<span>Detener mezcla</span>`;
+      } else {
+        btnMix.classList.remove("btn-stop-rojo");
+        btnMix.classList.add("btn-play-azul");
+        btnMix.innerHTML = `${SVG_PLAY}<span>Reproducir mezcla (mix)</span>`;
+      }
+
+      document.querySelectorAll(".btn-toggle-pista").forEach(btn => {
+        const pid = btn.dataset.pista;
+        if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pid) {
+          btn.classList.remove("btn-play-azul");
+          btn.classList.add("btn-stop-rojo");
+          btn.title = "Detener pista";
+          btn.innerHTML = SVG_STOP;
+        } else {
+          btn.classList.remove("btn-stop-rojo");
+          btn.classList.add("btn-play-azul");
+          btn.title = "Reproducir pista";
+          btn.innerHTML = SVG_PLAY;
+        }
+      });
+    }
+
+    function obtenerTiempoActualReproduccion() {
+      if (modoReproduccion === "individual" || modoReproduccion === "mix") {
+        if (!audioCtx) return offsetPausa;
+        return Math.min(duracionTotalPistas, offsetPausa + (audioCtx.currentTime - tiempoInicioContexto));
+      }
+      return offsetPausa;
+    }
+
+    function detenerFuentesActivas() {
+      Object.values(fuentesActivas).forEach(src => {
+        try { src.stop(); src.disconnect(); } catch (e) {}
+      });
+      fuentesActivas = {};
+    }
+
+    function dispararPistasSincronizadas(listaIds, desdeSegundo) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      detenerFuentesActivas();
+      offsetPausa = Math.max(0, Math.min(desdeSegundo, duracionTotalPistas));
+      const instanteArranque = audioCtx.currentTime + 0.03;
+      tiempoInicioContexto = instanteArranque;
+
+      listaIds.forEach(id => {
+        const buf = buffersPorPista[id];
+        if (!buf) return;
+
+        const source = audioCtx.createBufferSource();
+        source.buffer = buf;
+
+        if (semitonosActuales === 0) {
+          source.connect(audioCtx.destination);
+        } else {
+          if (!nodosPitchPorPista[id]) {
+            nodosPitchPorPista[id] = crearProcesadorPitch(audioCtx);
+          }
+          source.connect(nodosPitchPorPista[id]);
+          nodosPitchPorPista[id].connect(audioCtx.destination);
+        }
+
+        source.start(instanteArranque, offsetPausa);
+        fuentesActivas[id] = source;
+      });
+    }
+
+    function actualizarProgresoVisual() {
+      if (duracionTotalPistas <= 0) return;
+
+      const actual = obtenerTiempoActualReproduccion();
+      const total = duracionTotalPistas;
+      const porcentaje = (actual / total) * 100;
+
+      document.getElementById("tiempoActual").innerText = formatearTiempo(actual);
+      document.getElementById("tiempoTotal").innerText = formatearTiempo(total);
+      document.getElementById("cursorTiempo").value = porcentaje;
+
+      if ((modoReproduccion === "individual" || modoReproduccion === "mix") && actual >= total - 0.05) {
+        detenerTodo();
+        return;
+      }
+
+      if (modoReproduccion === "individual" || modoReproduccion === "mix") {
+        if (listaBeatsSegundos.length > 0) {
+          for (let i = 0; i < listaBeatsSegundos.length; i++) {
+            const tBeat = listaBeatsSegundos[i];
+            if (tBeat >= actual - 0.01 && tBeat <= actual + 0.12) {
+              if (i > ultimoBeatProgramado) {
+                ultimoBeatProgramado = i;
+                // Calcular BPM dinámicos en vivo entre golpes reales consecutivos
+                if (i > 0) {
+                  const diff = listaBeatsSegundos[i] - listaBeatsSegundos[i - 1];
+                  if (diff > 0.25 && diff < 1.3) {
+                    const bpmDinamico = Math.round(60 / diff);
+                    document.getElementById("valorBpmVivo").innerText = `${bpmDinamico} BPM`;
+                  }
+                }
+                if (metronomoActivo) {
+                  programarClicMetronomoEnTiempo(tBeat - actual);
+                }
+              }
+              break;
+            }
+          }
+        }
+      }
+
+      document.querySelectorAll(".onda-contenedor").forEach(onda => {
+        const barras = onda.querySelectorAll(".barra-onda");
+        const limite = Math.floor((porcentaje / 100) * barras.length);
+        barras.forEach((b, idx) => {
+          if (idx <= limite && modoReproduccion !== "ninguno") {
+            b.classList.add("activa");
+          } else {
+            b.classList.remove("activa");
+          }
+        });
+      });
+    }
+
+    function detenerTodo() {
+      detenerFuentesActivas();
+      offsetPausa = 0;
+      modoReproduccion = "ninguno";
+      pistaIndividualActiva = "";
+      ultimoBeatProgramado = -1;
+      document.getElementById("labelModoReproduccion").innerText = "Detenido";
+      document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
+      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
+      actualizarBotonesVisuales();
+      document.querySelectorAll(".barra-onda").forEach(b => b.classList.remove("activa"));
+      document.getElementById("cursorTiempo").value = 0;
+      document.getElementById("tiempoActual").innerText = "00:00";
+    }
+
+    function pausarTodo() {
+      if (modoReproduccion === "individual") {
+        offsetPausa = obtenerTiempoActualReproduccion();
+        detenerFuentesActivas();
+        modoReproduccion = "pausado_ind";
+        document.getElementById("labelModoReproduccion").innerText = "⏸️ Pausado";
+      } else if (modoReproduccion === "pausado_ind") {
+        dispararPistasSincronizadas([pistaIndividualActiva], offsetPausa);
+        modoReproduccion = "individual";
+        ultimoBeatProgramado = -1;
+        document.getElementById("labelModoReproduccion").innerText = "▶️ Reproduciendo pista";
+      } else if (modoReproduccion === "mix") {
+        offsetPausa = obtenerTiempoActualReproduccion();
+        detenerFuentesActivas();
+        modoReproduccion = "pausado_mix";
+        document.getElementById("labelModoReproduccion").innerText = "⏸️ Mezcla pausada";
+      } else if (modoReproduccion === "pausado_mix") {
+        reproducirMix();
+      }
+    }
+
+    function alternarIndividual(pistaId, nombrePista) {
+      if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pistaId) {
+        detenerTodo();
+        return;
+      }
+
+      const tiempoPrevio = (modoReproduccion !== "ninguno") ? obtenerTiempoActualReproduccion() : 0;
+      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
+      document.querySelectorAll(".chk-pista").forEach(chk => { chk.checked = (chk.value === pistaId); });
+
+      if (!buffersPorPista[pistaId]) {
+        return alert("Esta pista aún se está terminando de decodificar, intenta en 2 segundos.");
+      }
+
+      dispararPistasSincronizadas([pistaId], tiempoPrevio);
+      modoReproduccion = "individual";
+      pistaIndividualActiva = pistaId;
+      ultimoBeatProgramado = -1;
+      actualizarBotonesVisuales();
+      document.getElementById("labelModoReproduccion").innerText = `Solo: ${nombrePista}`;
+      const fila = document.getElementById(`fila_${pistaId}`);
+      if (fila) fila.classList.add("reproduciendo");
+    }
+
+    function alternarMix() {
+      if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") {
+        detenerTodo();
+      } else {
+        reproducirMix();
+      }
+    }
+
+    function reproducirMix() {
+      const seleccionadas = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
+      if (!seleccionadas.length) return alert("Marca al menos una pista lista para reproducir la mezcla.");
+
+      const tiempoPrevio = (modoReproduccion !== "ninguno") ? obtenerTiempoActualReproduccion() : 0;
+      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
+
+      dispararPistasSincronizadas(seleccionadas, tiempoPrevio);
+      seleccionadas.forEach(id => {
+        const fila = document.getElementById(`fila_${id}`);
+        if (fila) fila.classList.add("reproduciendo");
+      });
+
+      modoReproduccion = "mix";
+      pistaIndividualActiva = "";
+      ultimoBeatProgramado = -1;
+      actualizarBotonesVisuales();
+      document.getElementById("labelModoReproduccion").innerText = `Reproduciendo Mezcla (${seleccionadas.length} pistas)`;
+    }
+
+    document.getElementById("cursorTiempo").addEventListener("input", (e) => {
+      if (duracionTotalPistas <= 0) return;
+      const nuevoTiempo = (parseFloat(e.target.value) / 100) * duracionTotalPistas;
+      ultimoBeatProgramado = -1;
+      offsetPausa = nuevoTiempo;
+
+      if (modoReproduccion === "individual") {
+        dispararPistasSincronizadas([pistaIndividualActiva], nuevoTiempo);
+      } else if (modoReproduccion === "mix") {
+        const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
+        dispararPistasSincronizadas(sel, nuevoTiempo);
+      }
+      actualizarProgresoVisual();
+    });
+<!-- ========== FIN BLOQUE 5B ========== -->
+
+<!-- ========== INICIO BLOQUE 5C ========== -->
+    async function cargarAudiosSecuencialmente(colaDescargas) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const btnMix = document.getElementById("btnToggleMix");
+      const total = colaDescargas.length;
+      let cargadas = 0;
+
+      for (const item of colaDescargas) {
+        if (modoReproduccion === "ninguno" && btnMix) {
+          btnMix.innerHTML = `<span>⏳ Cargando audio (${cargadas}/${total})...</span>`;
+        }
+        try {
+          const resp = await fetch(item.urlAudio, { headers: { "Bypass-Tunnel-Reminder": "true" } });
+          const arrayBuf = await resp.arrayBuffer();
+          const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+          buffersPorPista[item.pistaId] = audioBuf;
+          cargadas++;
+
+          if (audioBuf.duration > duracionTotalPistas) {
+            duracionTotalPistas = audioBuf.duration;
+            document.getElementById("tiempoTotal").innerText = formatearTiempo(duracionTotalPistas);
+          }
+
+          // Si el usuario ya dio Play a la mezcla mientras esta pista terminaba de bajar, acoplarla en vivo
+          if (modoReproduccion === "mix") {
+            const chk = document.querySelector(`.chk-pista[value="${item.pistaId}"]`);
+            if (chk && chk.checked) {
+              reproducirMix();
+            }
+          }
+        } catch (err) {
+          console.error("Error decodificando pista:", item.pistaId, err);
+        }
+      }
+
+      actualizarBotonesVisuales();
+    }
+
+    function construirListaPistas(ondas, modoLocal = false, bufferLocal = null) {
+      detenerTodo();
+      buffersPorPista = {};
+      nodosPitchPorPista = {};
+      duracionTotalPistas = 0;
+      const contenedor = document.getElementById("contenedorListaPistas");
+      contenedor.innerHTML = "";
+      const colaDescargas = [];
+      const fmt = obtenerFormatoSeleccionado();
+
+      const listaAProcesar = modoLocal
+        ? [{ id: "local_full", nombre: "🎵 Pista Completa", etiqueta: "Original" }]
+        : CATALOGO_PISTAS;
+
+      listaAProcesar.forEach(pista => {
+        const infoOnda = ondas[pista.id] || { vacia: false, barras: Array(60).fill(15) };
+        if (infoOnda.vacia) return;
+
+        const nombreArchivo = modoLocal ? `${nombreActual}.mp3` : `${nombreActual}_${pista.etiqueta}.mp3`;
+        const urlAudio = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(nombreArchivo)}`;
+
+        if (modoLocal && bufferLocal) {
+          buffersPorPista[pista.id] = bufferLocal;
+          duracionTotalPistas = bufferLocal.duration;
+          document.getElementById("tiempoTotal").innerText = formatearTiempo(duracionTotalPistas);
+        } else {
+          colaDescargas.push({ pistaId: pista.id, urlAudio });
+        }
+
+        const fila = document.createElement("div");
+        fila.className = "fila-pista";
+        fila.id = `fila_${pista.id}`;
+
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.className = "chk-pista";
+        chk.value = pista.id;
+        chk.checked = true;
+        chk.addEventListener("change", () => {
+          if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") reproducirMix();
+        });
+
+        const infoDiv = document.createElement("div");
+        infoDiv.className = "info-pista";
+        infoDiv.innerText = pista.nombre;
+
+        const ondaDiv = document.createElement("div");
+        ondaDiv.className = "onda-contenedor";
+        ondaDiv.title = "Haz clic para saltar a este punto";
+        ondaDiv.addEventListener("click", (ev) => {
+          const rect = ondaDiv.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+          if (duracionTotalPistas > 0) {
+            const nuevoTiempo = ratio * duracionTotalPistas;
+            ultimoBeatProgramado = -1;
+            offsetPausa = nuevoTiempo;
+            if (modoReproduccion === "individual") {
+              dispararPistasSincronizadas([pistaIndividualActiva], nuevoTiempo);
+            } else if (modoReproduccion === "mix") {
+              const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
+              dispararPistasSincronizadas(sel, nuevoTiempo);
+            }
+            actualizarProgresoVisual();
+          }
+        });
+
+        infoOnda.barras.forEach(altura => {
+          const barra = document.createElement("div");
+          barra.className = "barra-onda";
+          barra.style.height = `${altura}%`;
+          ondaDiv.appendChild(barra);
+        });
+
+        const controles = document.createElement("div");
+        controles.className = "controles-fila";
+
+        const btnToggle = document.createElement("button");
+        btnToggle.className = "btn-icono btn-play-azul btn-toggle-pista";
+        btnToggle.dataset.pista = pista.id;
+        btnToggle.title = "Reproducir pista";
+        btnToggle.innerHTML = SVG_PLAY;
+        btnToggle.onclick = () => alternarIndividual(pista.id, pista.nombre);
+
+        const btnPausa = document.createElement("button");
+        btnPausa.className = "btn-icono btn-pausa-claro";
+        btnPausa.title = "Pausar / Reanudar";
+        btnPausa.innerHTML = SVG_PAUSE;
+        btnPausa.onclick = () => {
+          if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pista.id) {
+            pausarTodo();
+          }
+        };
+
+        controles.appendChild(btnToggle);
+        controles.appendChild(btnPausa);
+
+        if (!modoLocal) {
+          const btnIndiv = document.createElement("a");
+          btnIndiv.className = "btn-descarga-indiv";
+          btnIndiv.dataset.archivo = nombreArchivo;
+          btnIndiv.href = `${urlAudio}?tono=${semitonosActuales}&formato=${fmt}`;
+          btnIndiv.target = "_blank";
+          btnIndiv.innerText = `⬇️ ${fmt.toUpperCase()}`;
+          controles.appendChild(btnIndiv);
+        }
+
+        fila.appendChild(chk);
+        fila.appendChild(infoDiv);
+        fila.appendChild(ondaDiv);
+        fila.appendChild(controles);
+        contenedor.appendChild(fila);
+      });
+
+      if (!modoLocal) {
+        cargarAudiosSecuencialmente(colaDescargas);
+      }
+
+      if (timerCursor) clearInterval(timerCursor);
+      timerCursor = setInterval(actualizarProgresoVisual, 60);
+    }
+
+    async function analizarSinInternet() {
+      const fileInput = document.getElementById("archivoAudio");
+      const estado = document.getElementById("estado");
+      const panel = document.getElementById("panelDescargas");
+
+      if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV de tu dispositivo.");
+
+      detenerTodo();
+      reiniciarTono();
+      esModoOffline = true;
+      panel.style.display = "none";
+      estado.innerText = "⚡ Analizando canción localmente sin internet (BPM, Tono y Ritmo)...";
+      document.getElementById("cajaProgreso").style.display = "flex";
+      actualizarBarraCarga(35);
+      iniciarCronometroCarga();
+
+      try {
+        const archivo = fileInput.files[0];
+        nombreActual = archivo.name.replace(/\.[^/.]+$/, "") || "Cancion";
+        const arrayBuf = await archivo.arrayBuffer();
+
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        audioBufferOffline = await audioCtx.decodeAudioData(arrayBuf);
+        actualizarBarraCarga(75);
+
+        const resultado = analizarAudioBufferLocal(audioBufferOffline);
+        bpmBaseDetectado = resultado.bpm;
+        tonalidadOriginal = resultado.tono;
+        listaBeatsSegundos = resultado.beats;
+
+        document.getElementById("valorBpm").innerText = `${bpmBaseDetectado} BPM`;
+        document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
+        document.getElementById("valorTonalidad").innerText = tonalidadOriginal;
+        document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
+        document.getElementById("badgeModoActivo").innerText = "📴 Modo Sin Internet";
+        document.getElementById("barraAccionesRapidas").style.display = "none";
+        document.getElementById("contenedorBotonesDescargaOnline").style.display = "none";
+        document.getElementById("contenedorBotonesDescargaOffline").style.display = "block";
+
+        construirListaPistas({ local_full: { vacia: false, barras: resultado.barras } }, true, audioBufferOffline);
+
+        detenerCronometroCarga();
+        actualizarBarraCarga(100);
+        estado.innerText = `✅ ¡Listo! Análisis local completado sin internet para "${nombreActual}":`;
+        panel.style.display = "flex";
+
+        setTimeout(() => {
+          document.getElementById("seccionReproduccion").scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 250);
+      } catch (err) {
+        detenerCronometroCarga();
+        estado.innerText = "❌ No se pudo decodificar este archivo de audio localmente.";
+      }
+    }
+<!-- ========== FIN BLOQUE 5C ========== -->
+
+<!-- ========== INICIO BLOQUE 5D-1 ========== -->
+    function exportarBufferAWav(audioBuffer) {
+      const numCanales = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const longitud = audioBuffer.length;
+      const bytesPorMuestra = 2;
+      const tamDatos = longitud * numCanales * bytesPorMuestra;
+      const buffer = new ArrayBuffer(44 + tamDatos);
+      const view = new DataView(buffer);
+
+      function escribirTexto(offset, texto) {
+        for (let i = 0; i < texto.length; i++) {
+          view.setUint8(offset + i, texto.charCodeAt(i));
+        }
+      }
+
+      escribirTexto(0, "RIFF");
+      view.setUint32(4, 36 + tamDatos, true);
+      escribirTexto(8, "WAVE");
+      escribirTexto(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCanales, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numCanales * bytesPorMuestra, true);
+      view.setUint16(32, numCanales * bytesPorMuestra, true);
+      view.setUint16(34, 16, true);
+      escribirTexto(36, "data");
+      view.setUint32(40, tamDatos, true);
+
+      let offset = 44;
+      const canales = [];
+      for (let c = 0; c < numCanales; c++) canales.push(audioBuffer.getChannelData(c));
+
+      for (let i = 0; i < longitud; i++) {
+        for (let c = 0; c < numCanales; c++) {
+          let muestra = Math.max(-1, Math.min(1, canales[c][i]));
+          view.setInt16(offset, muestra < 0 ? muestra * 0x8000 : muestra * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function descargarAudioOfflineTranspuesto() {
+      if (!audioBufferOffline) return alert("Primero analiza una canción en Modo Sin Internet.");
+      const btn = document.getElementById("btnDescargarOffline");
+      const textoOrig = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = "⏳ Procesando tono offline...";
+
+      await new Promise(r => setTimeout(r, 50));
+
+      try {
+        const sr = audioBufferOffline.sampleRate;
+        const numCanales = audioBufferOffline.numberOfChannels;
+        const len = audioBufferOffline.length;
+        const outBuf = audioCtx.createBuffer(numCanales, len, sr);
+
+        if (semitonosActuales === 0) {
+          for (let c = 0; c < numCanales; c++) {
+            outBuf.getChannelData(c).set(audioBufferOffline.getChannelData(c));
+          }
+        } else {
+          const pitchRatio = Math.pow(2, semitonosActuales / 12);
+          const grainSize = 4096;
+          for (let c = 0; c < numCanales; c++) {
+            const inData = audioBufferOffline.getChannelData(c);
+            const outData = outBuf.getChannelData(c);
+            let phase = 0;
+            for (let i = 0; i < len; i++) {
+              const p1 = phase;
+              const p2 = (phase + 0.5) % 1.0;
+              const delay1 = grainSize * (1.0 - p1);
+              const delay2 = grainSize * (1.0 - p2);
+              const idx1 = Math.max(0, Math.min(len - 1, i - Math.floor(delay1)));
+              const idx2 = Math.max(0, Math.min(len - 1, i - Math.floor(delay2)));
+              const w1 = Math.sin(Math.PI * p1);
+              const w2 = Math.sin(Math.PI * p2);
+              outData[i] = inData[idx1] * w1 + inData[idx2] * w2;
+
+              phase += (pitchRatio - 1.0) / grainSize;
+              if (phase < 0) phase += 1.0;
+              if (phase >= 1.0) phase -= 1.0;
+            }
+          }
+        }
+
+        const wavBlob = exportarBufferAWav(outBuf);
+        const signo = semitonosActuales > 0 ? "+" : "";
+        const sufijo = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "_Original";
+        const enlace = document.createElement("a");
+        enlace.href = URL.createObjectURL(wavBlob);
+        enlace.download = `${nombreActual}${sufijo}.wav`;
+        enlace.click();
+      } finally {
+        btn.disabled = false;
+        btn.innerText = textoOrig;
+      }
+    }
+
+    function marcarTodas(estado) {
+      document.querySelectorAll(".chk-pista").forEach(chk => chk.checked = estado);
+      if (modoReproduccion === "mix") {
+        if (estado) reproducirMix();
+        else detenerTodo();
+      }
+    }
+
+    function obtenerSeleccionadas() {
+      return Array.from(document.querySelectorAll(".chk-pista:checked")).map(chk => chk.value);
+    }
+
+    function obtenerPistasDisponibles() {
+      return Array.from(document.querySelectorAll(".chk-pista")).map(chk => chk.value);
+    }
+
+    function descargarPresetMezcla(tipo) {
+      const disponibles = obtenerPistasDisponibles();
+      if (!disponibles.length) return alert("Primero procesa una canción.");
+
+      let pistasFiltradas = [];
+      let sufijo = "Mix";
+
+      if (tipo === "sin_voz") {
+        pistasFiltradas = disponibles.filter(p => p !== "vocals");
+        sufijo = "Karaoke_Sin_Voz";
+      } else if (tipo === "sin_guitarra") {
+        pistasFiltradas = disponibles.filter(p => p !== "guitar");
+        sufijo = "BackingTrack_Sin_Guitarra";
+      } else if (tipo === "sin_guitarra_voz") {
+        pistasFiltradas = disponibles.filter(p => p !== "guitar" && p !== "vocals");
+        sufijo = "BackingTrack_Sin_Guitarra_Voz";
+      }
+
+      if (!pistasFiltradas.length) return alert("No quedan pistas disponibles para esta combinación.");
+      const fmt = obtenerFormatoSeleccionado();
+      window.open(`${urlActual}/descargar_mezcla/${jobActual}?pistas=${pistasFiltradas.join(",")}&tono=${semitonosActuales}&formato=${fmt}&sufijo=${sufijo}`, "_blank");
+    }
+
+    function descargarPistasSeparadas() {
+      const sel = obtenerSeleccionadas();
+      if (!sel.length) return alert("Marca al menos una pista.");
+      const fmt = obtenerFormatoSeleccionado();
+      window.open(`${urlActual}/descargar_seleccion/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=${fmt}`, "_blank");
+    }
+
+    function descargarPistaCombinada() {
+      const sel = obtenerSeleccionadas();
+      if (!sel.length) return alert("Marca al menos una pista.");
+      const fmt = obtenerFormatoSeleccionado();
+      window.open(`${urlActual}/descargar_mezcla/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=${fmt}&sufijo=Mix`, "_blank");
+    }
+<!-- ========== FIN BLOQUE 5D-1 ========== -->
+
+<!-- ========== INICIO BLOQUE 5D-2 ========== -->
+    async function enviarAudio() {
+      const baseUrl = inputUrl.value.trim().replace(/\/$/, "");
+      const fileInput = document.getElementById("archivoAudio");
+      const estado = document.getElementById("estado");
+      const btn = document.getElementById("btnProcesar");
+      const panel = document.getElementById("panelDescargas");
+
+      if (!baseUrl) return alert("Por favor pega el enlace del servidor primero.");
+      if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV.");
+
+      detenerTodo();
+      reiniciarTono();
+      esModoOffline = false;
+      btn.disabled = true;
+      panel.style.display = "none";
+      estado.innerText = "⏳ Subiendo canción al servidor...";
+      document.getElementById("cajaProgreso").style.display = "flex";
+      actualizarBarraCarga(8);
+      iniciarCronometroCarga();
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch(`${baseUrl}/procesar`, {
+          method: "POST",
+          headers: { "Bypass-Tunnel-Reminder": "true" },
+          body: formData
+        });
+
+        if (!res.ok) throw new Error("Error al subir");
+        const data = await res.json();
+        jobActual = data.job_id;
+        urlActual = baseUrl;
+
+        estado.innerText = "🧠 IA separando 6 pistas en alta calidad (320 kbps / WAV)...";
+        let progresoSimulado = 15;
+        actualizarBarraCarga(progresoSimulado);
+
+        if (timerProgreso) clearInterval(timerProgreso);
+        timerProgreso = setInterval(() => {
+          if (progresoSimulado < 94) {
+            progresoSimulado += (95 - progresoSimulado) * 0.04;
+            actualizarBarraCarga(progresoSimulado);
+          }
+        }, 1200);
+
+        const intervalo = setInterval(async () => {
+          try {
+            const resEstado = await fetch(`${baseUrl}/estado/${jobActual}`, {
+              headers: { "Bypass-Tunnel-Reminder": "true" }
+            });
+            const info = await resEstado.json();
+
+            if (info.estado === "completado") {
+              clearInterval(intervalo);
+              clearInterval(timerProgreso);
+              detenerCronometroCarga();
+              actualizarBarraCarga(100);
+              nombreActual = info.nombre_cancion || "Cancion";
+
+              const musica = info.musica || { bpm: 120, tono: "C Mayor", beats: [] };
+              bpmBaseDetectado = musica.bpm;
+              tonalidadOriginal = musica.tono;
+              ultimoBeatProgramado = -1;
+
+              // Usar los golpes dinámicos reales de la batería enviados por el servidor
+              if (musica.beats && musica.beats.length > 4) {
+                listaBeatsSegundos = musica.beats;
+              } else {
+                listaBeatsSegundos = [];
+                const paso = 60 / bpmBaseDetectado;
+                for (let t = 0; t < 900; t += paso) listaBeatsSegundos.push(t);
+              }
+
+              document.getElementById("valorBpm").innerText = `${bpmBaseDetectado} BPM`;
+              document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
+              document.getElementById("valorTonalidad").innerText = tonalidadOriginal;
+              document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
+              document.getElementById("badgeModoActivo").innerText = "🧠 Modo IA (6 Stems)";
+              document.getElementById("barraAccionesRapidas").style.display = "flex";
+              document.getElementById("contenedorBotonesDescargaOnline").style.display = "block";
+              document.getElementById("contenedorBotonesDescargaOffline").style.display = "none";
+
+              construirListaPistas(info.ondas || {}, false);
+
+              estado.innerText = `✅ ¡Listo! 6 pistas generadas para "${nombreActual}":`;
+              panel.style.display = "flex";
+              btn.disabled = false;
+
+              setTimeout(() => {
+                document.getElementById("seccionReproduccion").scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 250);
+            } else if (info.estado.startsWith("error")) {
+              clearInterval(intervalo);
+              clearInterval(timerProgreso);
+              detenerCronometroCarga();
+              document.getElementById("cajaProgreso").style.display = "none";
+              estado.innerText = "❌ " + info.estado;
+              btn.disabled = false;
+            }
+          } catch (e) {}
+        }, 3000);
+
+      } catch (err) {
+        if (timerProgreso) clearInterval(timerProgreso);
+        detenerCronometroCarga();
+        document.getElementById("cajaProgreso").style.display = "none";
+        estado.innerText = "❌ Error: Verifica el enlace del servidor o usa el Modo Sin Internet.";
+        btn.disabled = false;
+      }
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
+<!-- ========== FIN BLOQUE 5D-2 ========== -->
