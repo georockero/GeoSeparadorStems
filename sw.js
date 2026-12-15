@@ -1,4 +1,4 @@
-const CACHE_NAME = "geoseparador-stems-v3";
+const CACHE_NAME = "geoseparador-stems-v4";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icono.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,6 +22,18 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function agregarCabecerasMultihilo(response) {
+  if (!response || response.status === 0) return response;
+  const newHeaders = new Headers(response.headers);
+  newHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
+  newHeaders.set("Cross-Origin-Embedder-Policy", "credentialless");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: newHeaders
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = event.request.url;
@@ -32,8 +44,8 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         const clone = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return response;
+        return agregarCabecerasMultihilo(response);
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then(agregarCabecerasMultihilo))
   );
 });
