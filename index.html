@@ -1790,6 +1790,8 @@
 <!-- ========== FIN BLOQUE 12 ========== -->
 
 <!-- ========== INICIO BLOQUE 13 ========== -->
+    let motorActivoTexto = "CPU";
+
     function cargarScriptExterno(url) {
       return new Promise((resolve, reject) => {
         const s = document.createElement("script");
@@ -1803,7 +1805,7 @@
     async function asegurarLibreriasWeb() {
       const cdnBase = ["https:", "", "cdn.jsdelivr.net", "npm"].join("/");
       if (!window.ort) {
-        await cargarScriptExterno(`${cdnBase}/onnxruntime-web@1.19.2/dist/ort.min.js`);
+        await cargarScriptExterno(`${cdnBase}/onnxruntime-web@1.19.2/dist/ort.all.min.js`);
       }
       if (!window.lamejs) {
         await cargarScriptExterno(`${cdnBase}/lamejs@1.2.1/lame.min.js`);
@@ -1848,15 +1850,32 @@
       const nucleosTotales = navigator.hardwareConcurrency || 4;
       const usarMultihilo = (typeof crossOriginIsolated !== "undefined" && crossOriginIsolated);
       const hilosActivos = usarMultihilo ? Math.min(8, nucleosTotales) : 1;
+      ort.env.wasm.numThreads = hilosActivos;
 
-      estadoEl.innerText = `⚙️ Inicializando motor IA (${hilosActivos} núcleos CPU activos)...`;
+      estadoEl.innerText = "🚀 Buscando aceleración gráfica (WebGPU) / CPU Multihilo...";
       await new Promise(r => setTimeout(r, 50));
 
-      ort.env.wasm.numThreads = hilosActivos;
+      try {
+        if ("gpu" in navigator) {
+          const adapter = await navigator.gpu.requestAdapter();
+          if (adapter) {
+            sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
+              executionProviders: ["webgpu", "wasm"],
+              graphOptimizationLevel: "all"
+            });
+            motorActivoTexto = "🚀 GPU WebGPU";
+            return sesionOnnx;
+          }
+        }
+      } catch (eGpu) {
+        console.warn("WebGPU no disponible, usando CPU:", eGpu);
+      }
+
       sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
         executionProviders: ["wasm"],
         graphOptimizationLevel: "all"
       });
+      motorActivoTexto = `⚙️ ${hilosActivos} núcleos CPU`;
       return sesionOnnx;
     }
 
@@ -2037,7 +2056,7 @@
               : `~${segRestantes} s restantes`;
           }
 
-          estado.innerText = `🧠 Separando 4 pistas en tu navegador (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`;
+          estado.innerText = `🧠 [${motorActivoTexto}] Separando (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`;
           await new Promise(r => setTimeout(r, 80));
 
           const chunkL = new Float32Array(chunkLen);
