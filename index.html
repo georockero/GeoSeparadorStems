@@ -1790,13 +1790,38 @@
 <!-- ========== FIN BLOQUE 12 ========== -->
 
 <!-- ========== INICIO BLOQUE 13 ========== -->
+    function cargarScriptExterno(url) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = url;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("No se pudo cargar librería: " + url));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function asegurarLibreriasWeb() {
+      const cdnBase = ["https:", "", "cdn.jsdelivr.net", "npm"].join("/");
+      if (!window.ort) {
+        await cargarScriptExterno(`${cdnBase}/onnxruntime-web@1.19.2/dist/ort.min.js`);
+      }
+      if (!window.lamejs) {
+        await cargarScriptExterno(`${cdnBase}/lamejs@1.2.1/lame.min.js`);
+      }
+      if (!window.JSZip) {
+        await cargarScriptExterno(`${cdnBase}/jszip@3.10.1/dist/jszip.min.js`);
+      }
+      ort.env.wasm.wasmPaths = `${cdnBase}/onnxruntime-web@1.19.2/dist/`;
+    }
+
     const URL_MODELO_DEMUCS_ONNX = [
-      "https:", "", "huggingface.co", "StemSplitio", "htdemucs-onnx", "resolve", "main", "htdemucs.onnx"
+      "https:", "", "huggingface.co", "kreiners", "htdemucs-fp16-web-onnx", "resolve", "main", "htdemucs_fp16.onnx"
     ].join("/");
 
     async function cargarModeloDemucsConCache(estadoEl) {
+      await asegurarLibreriasWeb();
       if (sesionOnnx) return sesionOnnx;
-      const cacheName = "geoseparador-onnx-v1";
+      const cacheName = "geoseparador-onnx-v2";
       let modelBuffer = null;
 
       if ("caches" in window) {
@@ -1806,20 +1831,22 @@
           estadoEl.innerText = "⚡ Cargando motor IA desde caché local...";
           modelBuffer = await cachedResp.arrayBuffer();
         } else {
-          estadoEl.innerText = "⬇️ Descargando motor IA Demucs (~80 MB, solo la 1ra vez)...";
+          estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB, solo la 1ra vez)...";
           const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
-          if (!resp.ok) throw new Error("No se pudo descargar el modelo IA");
+          if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
           await cache.put(URL_MODELO_DEMUCS_ONNX, resp.clone());
           modelBuffer = await resp.arrayBuffer();
         }
       } else {
-        estadoEl.innerText = "⬇️ Descargando motor IA Demucs...";
+        estadoEl.innerText = "⬇️ Descargando motor IA Demucs (92 MB)...";
         const resp = await fetch(URL_MODELO_DEMUCS_ONNX);
+        if (!resp.ok) throw new Error("Error HTTP al descargar modelo IA: " + resp.status);
         modelBuffer = await resp.arrayBuffer();
       }
 
-      estadoEl.innerText = "⚙️ Inicializando WebAssembly IA en tu navegador...";
-      ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 2);
+      estadoEl.innerText = "⚙️ Inicializando motor IA en tu navegador (puede tardar 10-20s)...";
+      await new Promise(r => setTimeout(r, 50));
+      ort.env.wasm.numThreads = 1;
       sesionOnnx = await ort.InferenceSession.create(modelBuffer, {
         executionProviders: ["wasm"]
       });
@@ -1900,7 +1927,7 @@
           const pct = 35 + Math.round((pasoActual / totalPasos) * 60);
           actualizarBarraCarga(pct);
           estado.innerText = `🧠 Separando 4 pistas en tu navegador (fragmento ${pasoActual}/${totalPasos})...`;
-          await new Promise(r => setTimeout(r, 15));
+          await new Promise(r => setTimeout(r, 20));
 
           const inputData = new Float32Array(2 * chunkLen);
           for (let i = 0; i < chunkLen; i++) {
@@ -1977,7 +2004,8 @@
       } catch (err) {
         detenerCronometroCarga();
         console.error(err);
-        estado.innerText = "❌ Error ejecutando IA en el navegador: " + err.message;
+        const detalle = (err && err.message) ? err.message : String(err);
+        estado.innerText = "❌ Error ejecutando IA en el navegador: " + detalle;
         btnOnnx.disabled = false;
       }
     }
