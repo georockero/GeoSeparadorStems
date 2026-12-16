@@ -665,9 +665,9 @@
 
 <!-- ========== INICIO BLOQUE 4A ========== -->
 <body>
-  <div class="estado-flotante-wrap" id="cajaEstadoFlotante" style="display: none;">
-    <div id="estado"></div>
-    <button class="btn-cerrar-estado" onclick="ocultarEstadoFlotante()" title="Cerrar aviso">✕</button>
+  <div class="estado-flotante-wrap" id="cajaEstadoFlotante" style="display: none; position: fixed; bottom: 18px; right: 18px; z-index: 9999; max-width: 440px; width: calc(100% - 36px); align-items: center; gap: 10px; background: #1e293b; border: 1.5px solid #38bdf8; border-radius: 10px; padding: 11px 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.75);">
+    <div id="estado" style="flex: 1; margin: 0; text-align: left; font-size: 13px; font-weight: 600; color: #fbbf24; line-height: 1.35;"></div>
+    <button class="btn-cerrar-estado" onclick="ocultarEstadoFlotante()" title="Cerrar aviso" style="background: transparent; border: 1px solid #475569; color: #94a3b8; border-radius: 5px; padding: 2px 7px; font-size: 12px; cursor: pointer;">✕</button>
   </div>
 
   <div class="contenedor-principal">
@@ -681,7 +681,7 @@
       </div>
       <div class="bloque-centrado">
         <input type="file" id="archivoAudio" accept=".mp3,.wav,audio/*" style="display: none;" />
-        <input type="file" id="archivoPlaylist" accept=".mp3,.wav,audio/*" multiple style="display: none;" />
+        <input type="file" id="archivoPlaylist" accept=".mp3,.wav,.zip,audio/*,application/zip" multiple style="display: none;" />
 
         <div class="archivo-activo-bar" id="textoArchivoCargado">
           🎵 Ninguna canción cargada todavía (haz clic o arrastra tu archivo MP3 / WAV en una opción)
@@ -710,6 +710,7 @@
             ⏹️ Cancelar
           </button>
         </div>
+        <div id="estadoCarga" style="display:none; margin-top:8px; text-align:center; font-size:13px; font-weight:600; color:#fbbf24; background:#171717; border:1px solid #334155; border-radius:8px; padding:7px 12px;"></div>
       </div>
     </div>
 <!-- ========== FIN BLOQUE 4A ========== -->
@@ -724,8 +725,14 @@
 
       <div style="max-width: 820px; margin: 0 auto 10px auto;">
         <button class="btn-offline" id="btnOffline">
-          📴 Cargar Canción o Playlist Sin Internet (Selecciona o arrastra 1 o varias canciones)
+          📴 Cargar Canción, Playlist o .ZIP con Pistas Separadas (Sin Internet)
         </button>
+      </div>
+
+      <div id="barraSepararDesdeReproductor" style="display:none; max-width:820px; margin:0 auto 10px auto; background:#171717; border:1px solid #475569; border-radius:8px; padding:7px 12px; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:12px; font-weight:700; color:#e2e8f0;">🎛️ ¿Quieres separar esta canción?</span>
+        <button onclick="separarCancionActualReproductor('4pistas')" style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:5px 11px; font-size:12px; font-weight:700; cursor:pointer;">⚡ Separar en 4 Pistas</button>
+        <button onclick="separarCancionActualReproductor('6pistas')" style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:5px 11px; font-size:12px; font-weight:700; cursor:pointer;">🧠 Separar en 6 Pistas</button>
       </div>
 
       <div class="barra-playlist-box" id="barraPlaylist">
@@ -897,6 +904,10 @@
             🎚️ Descargar canción con tono modificado (MP3)
           </button>
         </div>
+
+        <div class="leyenda-atajos-pc" style="margin-top: 8px;">
+          💡 Consejo: Conserva los nombres originales de tus archivos o .ZIP (ej. _Guitar, _Vocals) para poder cargarlos nuevamente en el reproductor multipista.
+        </div>
       </div>
     </div>
 
@@ -922,6 +933,26 @@
       if (cajaEstadoFlotante) cajaEstadoFlotante.style.display = "none";
     }
 
+    function mostrarEstadoCarga(texto = "") {
+      const el = document.getElementById("estadoCarga");
+      if (!el) return;
+      if (!texto) {
+        el.style.display = "none";
+        el.innerText = "";
+      } else {
+        el.style.display = "block";
+        el.innerText = texto;
+      }
+    }
+
+    function actualizarBotonCancelarUI(visible, deshabilitado = false, texto = "⏹️ Cancelar") {
+      const btn = document.getElementById("btnCancelarProceso");
+      if (!btn) return;
+      btn.style.display = visible ? "inline-block" : "none";
+      btn.disabled = deshabilitado;
+      btn.innerText = texto;
+    }
+
     if (elEstadoGlobal && cajaEstadoFlotante) {
       const obsEstado = new MutationObserver(() => {
         const txt = elEstadoGlobal.innerText.trim();
@@ -935,9 +966,10 @@
         }
         cajaEstadoFlotante.style.display = "flex";
         if (txt.startsWith("✅") || txt.startsWith("🛑")) {
+          const tiempoMs = txt.includes("💡") ? 10000 : 5000;
           timerAutoOcultarEstado = setTimeout(() => {
             cajaEstadoFlotante.style.display = "none";
-          }, 5000);
+          }, tiempoMs);
         }
       });
       obsEstado.observe(elEstadoGlobal, { childList: true, characterData: true, subtree: true });
@@ -948,9 +980,20 @@
     let intervaloColabActivo = null;
     let abortControllerColab = null;
     let agregandoAPlaylist = false;
+    let tempOutStemsRef = null;
+    let tempPesosRef = null;
+    let tempAudio44kRef = null;
+
+    function liberarMemoriaTemporalSeparacion() {
+      tempOutStemsRef = null;
+      tempPesosRef = null;
+      tempAudio44kRef = null;
+    }
 
     function cancelarProcesoActual() {
       procesoCancelado = true;
+      actualizarBotonCancelarUI(true, true, "⏳ Cancelando...");
+      mostrarEstadoCarga("⏳ Deteniendo proceso y liberando memoria...");
       if (intervaloColabActivo) {
         clearInterval(intervaloColabActivo);
         intervaloColabActivo = null;
@@ -963,10 +1006,14 @@
         try { abortControllerColab.abort(); } catch (e) {}
         abortControllerColab = null;
       }
-      detenerCronometroCarga();
-      document.getElementById("cajaProgreso").style.display = "none";
-      document.getElementById("estado").innerText = "🛑 Proceso cancelado. Puedes elegir otra canción cuando quieras.";
-      bloquearTarjetasCarga(false);
+      liberarMemoriaTemporalSeparacion();
+      setTimeout(() => {
+        detenerCronometroCarga();
+        document.getElementById("cajaProgreso").style.display = "none";
+        actualizarBotonCancelarUI(false);
+        mostrarEstadoCarga("🛑 Proceso cancelado. Puedes elegir otra canción cuando quieras.");
+        bloquearTarjetasCarga(false);
+      }, 150);
     }
 
     function actualizarEtiquetaArchivo(textoPersonalizado = "") {
@@ -1002,12 +1049,9 @@
           return alert("Por favor pega primero el enlace del servidor en la casilla de esta tarjeta.");
         }
         const fi = document.getElementById("archivoAudio");
-        if (fi.files.length > 0) {
-          ejecutarAccionPorModo(modo);
-        } else {
-          accionPendienteSeleccion = modo;
-          fi.click();
-        }
+        fi.value = "";
+        accionPendienteSeleccion = modo;
+        fi.click();
       });
 
       el.addEventListener("dragover", (e) => {
@@ -1994,6 +2038,20 @@
     let zipWavPrecargadoBlob = null;
     let precargandoZipWav = false;
 
+    function liberarMemoriaCancionAnterior() {
+      detenerFuentesActivas();
+      buffersPorPista = {};
+      volumenesPistas = {};
+      pistasSolo = {};
+      pistasMute = {};
+      mp3BlobsEnMemoria = {};
+      zipWavPrecargadoBlob = null;
+      precargandoZipWav = false;
+      audioBufferOffline = null;
+      nodosPitchPorPista = {};
+      duracionTotalPistas = 0;
+    }
+
     function extraerPicosAltaResolucion(audioBuffer, puntos = 240) {
       const data = audioBuffer.getChannelData(0);
       if (!data || data.length < puntos) return Array(puntos).fill(6);
@@ -2077,24 +2135,18 @@
       setTimeout(() => { iniciarPrecargaSilenciosaZipWav(true); }, 1500);
     }
 
-    function construirListaPistas(ondas, modoLocal = false, bufferLocal = null, buffersOnnx = null) {
+    function construirListaPistas(ondas, modoLocal = false, bufferLocal = null, buffersOnnx = null, listaPersonalizada = null) {
       detenerTodo();
       limpiarBucleAB(false);
-      buffersPorPista = {};
-      volumenesPistas = {};
-      pistasSolo = {};
-      pistasMute = {};
-      mp3BlobsEnMemoria = {};
-      zipWavPrecargadoBlob = null;
-      precargandoZipWav = false;
-      nodosPitchPorPista = {};
-      duracionTotalPistas = 0;
+      liberarMemoriaCancionAnterior();
       const contenedor = document.getElementById("contenedorListaPistas");
       contenedor.innerHTML = "";
       const colaDescargas = [];
 
       let listaAProcesar = CATALOGO_PISTAS;
-      if (modoLocal) {
+      if (listaPersonalizada && listaPersonalizada.length > 0) {
+        listaAProcesar = listaPersonalizada;
+      } else if (modoLocal) {
         listaAProcesar = [{ id: "local_full", nombre: "🎵 Pista Completa", etiqueta: "Original" }];
       } else if (buffersOnnx) {
         listaAProcesar = CATALOGO_4_PISTAS;
@@ -2213,24 +2265,55 @@
     }
 <!-- ========== FIN BLOQUE 10A ========== -->
 
-<!-- ========== INICIO BLOQUE 10B ========== -->
+<!-- ========== INICIO BLOQUE 10B1 ========== -->
     let listaPlaylistOffline = [];
     let indicePlaylistActual = 0;
 
-    function actualizarBotonesDescargaPorModo(modo) {
+    function actualizarBarraSepararReproductor(mostrar) {
+      const barra = document.getElementById("barraSepararDesdeReproductor");
+      if (barra) barra.style.display = mostrar ? "flex" : "none";
+    }
+
+    function separarCancionActualReproductor(modo) {
+      if (!esModoOffline || !listaPlaylistOffline[indicePlaylistActual]) {
+        return alert("Carga primero una canción en el reproductor.");
+      }
+      const archivo = listaPlaylistOffline[indicePlaylistActual];
+      if (/_(guitar|guitarra|bass|bajo|drums|bateria|vocals|voz|piano|other|otros)\.(mp3|wav|ogg|m4a|flac)$/i.test(archivo.name)) {
+        if (!confirm(`"${archivo.name}" parece ser ya una pista individual separada. ¿Seguro que deseas separarla de nuevo?`)) {
+          return;
+        }
+      }
+      if (modo === "6pistas" && !inputUrl.value.trim()) {
+        document.getElementById("seccionCarga").scrollIntoView({ behavior: "smooth", block: "start" });
+        setTimeout(() => inputUrl.focus(), 300);
+        return alert("Pega primero el enlace del servidor de Colab en la tarjeta de 6 Pistas.");
+      }
+
+      const fi = document.getElementById("archivoAudio");
+      const dt = new DataTransfer();
+      dt.items.add(archivo);
+      fi.files = dt.files;
+      actualizarEtiquetaArchivo();
+      document.getElementById("seccionCarga").scrollIntoView({ behavior: "smooth", block: "start" });
+      ejecutarAccionPorModo(modo);
+    }
+
+    function actualizarBotonesDescargaPorModo(modo, idsActivos = []) {
       const idsPistas = ["btnDlKaraoke", "btnBtSinGuitarra", "btnBtSinGuitarraVoz", "btnDlMixSel", "btnDlZipMp3", "btnZipWavEstudio"];
       const btnOff = document.getElementById("btnDescargarOffline");
       const wrapOff = document.getElementById("wrap_btnDescargarOffline");
       const btnGuit = document.getElementById("btnBtSinGuitarra");
       const btnGuitVoz = document.getElementById("btnBtSinGuitarraVoz");
 
+      const es6OConGuitarra = (modo === "6pistas") || (modo === "zip_stems" && idsActivos.includes("guitar"));
       if (btnGuit) {
-        btnGuit.innerText = (modo === "6pistas")
+        btnGuit.innerText = es6OConGuitarra
           ? "🎸 Descargar Backing Track (Sin Guitarra - MP3)"
           : "🎸 Descargar Backing Track (Sin Guitarra / Otros - MP3)";
       }
       if (btnGuitVoz) {
-        btnGuitVoz.innerText = (modo === "6pistas")
+        btnGuitVoz.innerText = es6OConGuitarra
           ? "🎶 Descargar Backing Track (Sin Guitarra y Sin Voz - MP3)"
           : "🎶 Descargar Backing Track (Sin Guitarra / Otros y Sin Voz - MP3)";
       }
@@ -2244,7 +2327,7 @@
         });
         if (btnOff) btnOff.disabled = false;
         if (wrapOff) wrapOff.title = "Descarga la canción actual en MP3 aplicando los semitonos seleccionados";
-      } else if (modo === "4pistas" || modo === "6pistas") {
+      } else if (modo === "4pistas" || modo === "6pistas" || modo === "zip_stems") {
         idsPistas.forEach(id => {
           const b = document.getElementById(id);
           const w = document.getElementById(`wrap_${id}`);
@@ -2306,10 +2389,125 @@
       const next = (indicePlaylistActual + 1) % listaPlaylistOffline.length;
       cargarCancionDePlaylist(next, modoReproduccion === "mix");
     }
+<!-- ========== FIN BLOQUE 10B1 ========== -->
+
+<!-- ========== INICIO BLOQUE 10B2 ========== -->
+    function identificarStemPorNombre(nombreArchivo, indiceFallback) {
+      const base = nombreArchivo.replace(/\.[^/.]+$/, "");
+      const low = base.toLowerCase();
+      if (/(^|[_\-\s])(guitar|guitarra)([_\-\s]|$)/.test(low)) return { id: "guitar", nombre: "🎸 Guitarra", etiqueta: "Guitar" };
+      if (/(^|[_\-\s])(bass|bajo)([_\-\s]|$)/.test(low)) return { id: "bass", nombre: "🎸 Bajo", etiqueta: "Bass" };
+      if (/(^|[_\-\s])(drums|drum|bateria|batería)([_\-\s]|$)/.test(low)) return { id: "drums", nombre: "🥁 Batería", etiqueta: "Drums" };
+      if (/(^|[_\-\s])(vocals|vocal|voz)([_\-\s]|$)/.test(low)) return { id: "vocals", nombre: "🎤 Voz", etiqueta: "Vocals" };
+      if (/(^|[_\-\s])(piano|teclado)([_\-\s]|$)/.test(low)) return { id: "piano", nombre: "🎹 Piano", etiqueta: "Piano" };
+      if (/(^|[_\-\s])(other|otros|otras)([_\-\s]|$)/.test(low)) return { id: "other", nombre: "🎶 Otros", etiqueta: "Other" };
+      const limpio = base.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_\- ]/g, "").trim() || `Pista_${indiceFallback + 1}`;
+      return { id: `custom_${indiceFallback}_${limpio}`, nombre: `🎵 ${limpio}`, etiqueta: limpio };
+    }
+
+    async function cargarStemsDesdeEntradas(entradasAudio, nombreCancionBase) {
+      const estado = document.getElementById("estado");
+      detenerTodo();
+      reiniciarTono();
+      reiniciarVelocidad();
+      esModoOffline = false;
+      esModoOnnx = true;
+      listaPlaylistOffline = [];
+      actualizarSelectorPlaylistUI();
+      actualizarBarraSepararReproductor(false);
+
+      estado.innerText = `⚡ Cargando ${entradasAudio.length} pistas separadas en el reproductor...`;
+      document.getElementById("cajaProgreso").style.display = "flex";
+      actualizarBarraCarga(25);
+      iniciarCronometroCarga();
+
+      try {
+        await asegurarLibreriasWeb();
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        nombreActual = nombreCancionBase || "Pistas_Cargadas";
+
+        const buffersMap = {};
+        const ondasMap = {};
+        const catalogoDinamico = [];
+        let refBuf = null;
+
+        for (let i = 0; i < entradasAudio.length; i++) {
+          const item = entradasAudio[i];
+          actualizarBarraCarga(25 + Math.round(((i + 1) / entradasAudio.length) * 65));
+          const info = identificarStemPorNombre(item.nombre, i);
+          let idFinal = info.id;
+          if (buffersMap[idFinal]) idFinal = `${info.id}_${i}`;
+          const buf = await audioCtx.decodeAudioData(item.arrayBuffer);
+          buffersMap[idFinal] = buf;
+          ondasMap[idFinal] = { vacia: false, barras: analizarAudioBufferLocal(buf).barras };
+          catalogoDinamico.push({ id: idFinal, nombre: info.nombre, etiqueta: info.etiqueta });
+          if (!refBuf) refBuf = buf;
+        }
+
+        if (!refBuf) throw new Error("No se encontraron pistas válidas");
+
+        const analisis = analizarAudioBufferLocal(refBuf);
+        bpmBaseDetectado = analisis.bpm;
+        tonalidadOriginal = analisis.tono;
+        listaBeatsSegundos = analisis.beats;
+
+        document.getElementById("valorBpm").innerText = `${bpmBaseDetectado} BPM`;
+        document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
+        const inpBpm = document.getElementById("inputBpmMetro");
+        if (inpBpm) inpBpm.value = bpmBaseDetectado;
+        document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
+        document.getElementById("badgeModoActivo").innerText = `📦 Multipista (${catalogoDinamico.length} pistas)`;
+        document.getElementById("barraAccionesRapidas").style.display = "flex";
+        actualizarEtiquetaArchivo(`📦 Multipista cargada: <strong style="color:#4ade80;">${nombreActual} (${catalogoDinamico.length} pistas)</strong>`);
+        actualizarBotonesDescargaPorModo("zip_stems", catalogoDinamico.map(c => c.id));
+
+        construirListaPistas(ondasMap, false, null, buffersMap, catalogoDinamico);
+
+        detenerCronometroCarga();
+        actualizarBarraCarga(100);
+        estado.innerText = `✅ ¡Listo! ${catalogoDinamico.length} pistas cargadas para "${nombreActual}":`;
+        setTimeout(() => {
+          document.getElementById("seccionReproduccion").scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 250);
+      } catch (err) {
+        detenerCronometroCarga();
+        estado.innerText = "❌ Error al cargar las pistas separadas del archivo.";
+      }
+    }
 
     async function iniciarPlaylistConArchivos(archivos, anexar = false) {
+      const archivoZip = archivos.find(f => /\.zip$/i.test(f.name));
+      if (archivoZip) {
+        await asegurarLibreriasWeb();
+        const zip = await JSZip.loadAsync(await archivoZip.arrayBuffer());
+        const entradas = [];
+        const nombres = Object.keys(zip.files).sort();
+        for (const ruta of nombres) {
+          const entry = zip.files[ruta];
+          if (!entry.dir && /\.(mp3|wav|ogg|m4a|flac)$/i.test(entry.name)) {
+            const nombreSolo = entry.name.split("/").pop();
+            entradas.push({ nombre: nombreSolo, arrayBuffer: await entry.async("arraybuffer") });
+          }
+        }
+        if (!entradas.length) return alert("El archivo .ZIP no contiene pistas de audio válidas.");
+        const baseCancion = archivoZip.name.replace(/(_Todas_WAV|_Todas_MP3)?\.zip$/i, "") || "Cancion";
+        await cargarStemsDesdeEntradas(entradas, baseCancion);
+        return;
+      }
+
       const validos = archivos.filter(f => /\.(mp3|wav|ogg|m4a|flac)$/i.test(f.name) || (f.type && f.type.startsWith("audio/")));
-      if (!validos.length) return alert("No se encontraron archivos de audio válidos (MP3 / WAV).");
+      if (!validos.length) return alert("No se encontraron archivos de audio o .ZIP válidos.");
+
+      const sonStemsSueltos = !anexar && validos.length > 1 && validos.every(f =>
+        /_(guitar|guitarra|bass|bajo|drums|bateria|vocals|voz|piano|other|otros)\./i.test(f.name)
+      );
+      if (sonStemsSueltos) {
+        const entradas = [];
+        for (const f of validos) entradas.push({ nombre: f.name, arrayBuffer: await f.arrayBuffer() });
+        const baseCancion = validos[0].name.replace(/_(guitar|guitarra|bass|bajo|drums|bateria|vocals|voz|piano|other|otros)\.[^/.]+$/i, "") || "Cancion";
+        await cargarStemsDesdeEntradas(entradas, baseCancion);
+        return;
+      }
 
       if (anexar && listaPlaylistOffline.length > 0) {
         listaPlaylistOffline = listaPlaylistOffline.concat(validos);
@@ -2322,7 +2520,9 @@
         await cargarCancionDePlaylist(0, false);
       }
     }
+<!-- ========== FIN BLOQUE 10B2 ========== -->
 
+<!-- ========== INICIO BLOQUE 10B3 ========== -->
     async function cargarCancionDePlaylist(indice, autoPlay = false) {
       if (indice < 0 || indice >= listaPlaylistOffline.length) return;
       indicePlaylistActual = indice;
@@ -2352,10 +2552,10 @@
         const arrayBuf = await archivo.arrayBuffer();
 
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        audioBufferOffline = await audioCtx.decodeAudioData(arrayBuf);
+        const decodedBuf = await audioCtx.decodeAudioData(arrayBuf);
         actualizarBarraCarga(75);
 
-        const resultado = analizarAudioBufferLocal(audioBufferOffline);
+        const resultado = analizarAudioBufferLocal(decodedBuf);
         bpmBaseDetectado = resultado.bpm;
         tonalidadOriginal = resultado.tono;
         listaBeatsSegundos = resultado.beats;
@@ -2370,8 +2570,10 @@
           : "📴 Reproductor Sin Internet";
         document.getElementById("barraAccionesRapidas").style.display = "none";
         actualizarBotonesDescargaPorModo("offline");
+        actualizarBarraSepararReproductor(true);
 
-        construirListaPistas({ local_full: { vacia: false, barras: resultado.barras } }, true, audioBufferOffline);
+        construirListaPistas({ local_full: { vacia: false, barras: resultado.barras } }, true, decodedBuf);
+        audioBufferOffline = decodedBuf;
         actualizarSelectorPlaylistUI();
 
         detenerCronometroCarga();
@@ -2397,7 +2599,7 @@
       fp.value = "";
       fp.click();
     }
-<!-- ========== FIN BLOQUE 10B ========== -->
+<!-- ========== FIN BLOQUE 10B3 ========== -->
 
 <!-- ========== INICIO BLOQUE 11 ========== -->
     function exportarBufferAWav(audioBuffer) {
@@ -2531,10 +2733,12 @@
     }
 
     function dispararDescargaBlob(blob, nombreArchivo) {
+      const urlObj = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.href = urlObj;
       a.download = nombreArchivo;
       a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(urlObj); } catch (e) {} }, 10000);
     }
 
     async function descargarDesdeColabDirecto(urlPeticion, nombreArchivo, mensajeEspera, silencioso = false) {
@@ -2590,7 +2794,7 @@
           zipWavPrecargadoBlob = await resp.blob();
           if (autoDescargar) {
             dispararDescargaBlob(zipWavPrecargadoBlob, nombreZip);
-            estado.innerText = `✅ ¡Respaldo WAV original descargado: ${nombreZip}!`;
+            estado.innerText = `✅ ¡Respaldo WAV descargado! 💡 Si ya no vas a separar más canciones, desconecta Colab (Entorno de ejecución → Desconectar y borrar el tiempo de ejecución) para ahorrar tu cuota diaria.`;
           }
         }
       } catch (e) {}
@@ -3048,7 +3252,6 @@
 
     async function separar4PistasNavegador() {
       const fileInput = document.getElementById("archivoAudio");
-      const estado = document.getElementById("estado");
 
       if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV primero.");
 
@@ -3058,7 +3261,9 @@
       esModoOffline = false;
       esModoOnnx = true;
       actualizarSelectorPlaylistUI();
+      actualizarBarraSepararReproductor(false);
       bloquearTarjetasCarga(true);
+      actualizarBotonCancelarUI(true, false, "⏹️ Cancelar");
       document.getElementById("cajaProgreso").style.display = "flex";
       actualizarBarraCarga(5);
       iniciarCronometroCarga();
@@ -3073,10 +3278,13 @@
         nombreActual = archivo.name.replace(/\.[^/.]+$/, "") || "Cancion";
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-        estado.innerText = "🎵 Decodificando audio...";
-        const arrayBuf = await archivo.arrayBuffer();
-        const rawBuf = await audioCtx.decodeAudioData(arrayBuf);
-        const audio44k = await remuestrearA44100Estereo(rawBuf);
+        mostrarEstadoCarga("🎵 Decodificando audio...");
+        let arrayBuf = await archivo.arrayBuffer();
+        let rawBuf = await audioCtx.decodeAudioData(arrayBuf);
+        arrayBuf = null;
+        let audio44k = await remuestrearA44100Estereo(rawBuf);
+        rawBuf = null;
+        tempAudio44kRef = audio44k;
         actualizarBarraCarga(18);
 
         const analisis = analizarAudioBufferLocal(audio44k);
@@ -3084,7 +3292,10 @@
         tonalidadOriginal = analisis.tono;
         listaBeatsSegundos = analisis.beats;
 
-        await prepararMotoresDemucs(estado);
+        const proxyEstadoCarga = {
+          set innerText(val) { mostrarEstadoCarga(val); }
+        };
+        await prepararMotoresDemucs(proxyEstadoCarga);
         const session = sesionCpu;
         actualizarBarraCarga(35);
 
@@ -3104,6 +3315,8 @@
           vocals: [new Float32Array(lenTotal), new Float32Array(lenTotal)]
         };
         let pesos = new Float32Array(lenTotal);
+        tempOutStemsRef = outStems;
+        tempPesosRef = pesos;
         const ordenSalidas = ["drums", "bass", "other", "vocals"];
 
         const totalPasos = Math.max(1, Math.ceil(lenTotal / step));
@@ -3117,6 +3330,8 @@
           if (procesoCancelado) {
             outStems = null;
             pesos = null;
+            audio44k = null;
+            liberarMemoriaTemporalSeparacion();
             return;
           }
           pasoActual++;
@@ -3133,11 +3348,13 @@
               : `~${segRestantes} s restantes`;
           }
 
-          estado.innerText = `🧠 [${motorActivoTexto}] Separando (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`;
-          await new Promise(r => setTimeout(r, 80));
+          mostrarEstadoCarga(`🧠 [${motorActivoTexto}] Separando (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`);
+          await new Promise(r => setTimeout(r, 120));
           if (procesoCancelado) {
             outStems = null;
             pesos = null;
+            audio44k = null;
+            liberarMemoriaTemporalSeparacion();
             return;
           }
 
@@ -3174,6 +3391,8 @@
           if (procesoCancelado) {
             outStems = null;
             pesos = null;
+            audio44k = null;
+            liberarMemoriaTemporalSeparacion();
             return;
           }
           const outTensor = reconstruirStemsCompletos(results, session, chunkLen);
@@ -3200,6 +3419,8 @@
         if (procesoCancelado) {
           outStems = null;
           pesos = null;
+          audio44k = null;
+          liberarMemoriaTemporalSeparacion();
           return;
         }
 
@@ -3220,9 +3441,12 @@
 
         outStems = null;
         pesos = null;
+        audio44k = null;
+        liberarMemoriaTemporalSeparacion();
 
         detenerCronometroCarga();
         actualizarBarraCarga(100);
+        actualizarBotonCancelarUI(false);
 
         document.getElementById("valorBpm").innerText = `${bpmBaseDetectado} BPM`;
         document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
@@ -3235,7 +3459,7 @@
 
         construirListaPistas(ondas4, false, null, buffers4);
 
-        estado.innerText = `✅ ¡Listo! 4 pistas separadas con [${motorActivoTexto}] para "${nombreActual}":`;
+        mostrarEstadoCarga(`✅ ¡Listo! 4 pistas separadas con [${motorActivoTexto}] para "${nombreActual}"`);
         bloquearTarjetasCarga(false);
 
         setTimeout(() => {
@@ -3244,10 +3468,12 @@
         setTimeout(() => { descargarTodasZipWav(true); }, 1500);
       } catch (err) {
         detenerCronometroCarga();
+        actualizarBotonCancelarUI(false);
+        liberarMemoriaTemporalSeparacion();
         if (!procesoCancelado) {
           console.error(err);
           const detalle = (err && err.message) ? err.message : String(err);
-          estado.innerText = "❌ Error ejecutando IA en el navegador: " + detalle;
+          mostrarEstadoCarga("❌ Error ejecutando IA en el navegador: " + detalle);
         }
         bloquearTarjetasCarga(false);
       } finally {
@@ -3279,7 +3505,6 @@
     async function enviarAudio() {
       const baseUrl = inputUrl.value.trim().replace(/\/$/, "");
       const fileInput = document.getElementById("archivoAudio");
-      const estado = document.getElementById("estado");
 
       if (!baseUrl) return alert("Por favor pega el enlace del servidor primero.");
       if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV.");
@@ -3290,9 +3515,11 @@
       esModoOffline = false;
       esModoOnnx = false;
       actualizarSelectorPlaylistUI();
+      actualizarBarraSepararReproductor(false);
       procesoCancelado = false;
       bloquearTarjetasCarga(true);
-      estado.innerText = "⏳ Subiendo canción al servidor...";
+      actualizarBotonCancelarUI(true, false, "⏹️ Cancelar");
+      mostrarEstadoCarga("⏳ Subiendo canción al servidor...");
       document.getElementById("cajaProgreso").style.display = "flex";
       actualizarBarraCarga(8);
       iniciarCronometroCarga();
@@ -3315,7 +3542,7 @@
         jobActual = data.job_id;
         urlActual = baseUrl;
 
-        estado.innerText = "🧠 IA separando 6 pistas en alta calidad (192 kbps / WAV)...";
+        mostrarEstadoCarga("🧠 IA separando 6 pistas en alta calidad (192 kbps / WAV)...");
         let progresoSimulado = 15;
         actualizarBarraCarga(progresoSimulado);
 
@@ -3347,6 +3574,7 @@
               clearInterval(timerProgreso);
               detenerCronometroCarga();
               actualizarBarraCarga(100);
+              actualizarBotonCancelarUI(false);
               nombreActual = info.nombre_cancion || "Cancion";
 
               const musica = info.musica || { bpm: 120, tono: "C Mayor", beats: [] };
@@ -3373,7 +3601,7 @@
 
               construirListaPistas(info.ondas || {}, false);
 
-              estado.innerText = `✅ ¡Listo! 6 pistas generadas para "${nombreActual}":`;
+              mostrarEstadoCarga(`✅ ¡Listo! 6 pistas generadas para "${nombreActual}"`);
               bloquearTarjetasCarga(false);
 
               setTimeout(() => {
@@ -3384,8 +3612,9 @@
               intervaloColabActivo = null;
               clearInterval(timerProgreso);
               detenerCronometroCarga();
+              actualizarBotonCancelarUI(false);
               document.getElementById("cajaProgreso").style.display = "none";
-              estado.innerText = "❌ " + info.estado;
+              mostrarEstadoCarga("❌ " + info.estado);
               bloquearTarjetasCarga(false);
             }
           } catch (e) {}
@@ -3394,9 +3623,10 @@
       } catch (err) {
         if (timerProgreso) clearInterval(timerProgreso);
         detenerCronometroCarga();
+        actualizarBotonCancelarUI(false);
         if (!procesoCancelado) {
           document.getElementById("cajaProgreso").style.display = "none";
-          estado.innerText = "❌ Error: Verifica el enlace del servidor o usa el Modo Sin Internet.";
+          mostrarEstadoCarga("❌ Error: Verifica el enlace del servidor o usa el Modo Sin Internet.");
         }
         bloquearTarjetasCarga(false);
       }

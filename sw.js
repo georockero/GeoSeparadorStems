@@ -1,5 +1,5 @@
-const CACHE_NAME = "geoseparador-stems-v6";
-const ASSETS = ["./", "./index.html", "./manifest.json", "./icono.png"];
+const CACHE_NAME = "geoseparador-pwa-v3";
+const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -11,69 +11,42 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME && !key.startsWith("geoseparador-onnx")) {
-            return caches.delete(key);
-          }
-        })
-      )
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-function agregarCabecerasMultihilo(response) {
-  if (!response || response.status === 0 || response.type === "opaque") return response;
-  const newHeaders = new Headers(response.headers);
-  newHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
-  newHeaders.set("Cross-Origin-Embedder-Policy", "credentialless");
-  newHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
+function agregarHeadersAislamiento(response) {
+  if (!response || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "credentialless");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers: newHeaders
-  });
-}
-
-function agregarCabecerasCdn(response) {
-  if (!response || response.status === 0 || response.type === "opaque") return response;
-  const newHeaders = new Headers(response.headers);
-  newHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: newHeaders
+    headers
   });
 }
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = event.request.url;
-  if (url.includes("huggingface.co")) return;
-
-  if (url.includes("cdn.jsdelivr.net")) {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return agregarCabecerasCdn(cached);
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return agregarCabecerasCdn(response);
-        });
-      })
-    );
-    return;
-  }
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return agregarCabecerasMultihilo(response);
+    fetch(req)
+      .then((netResp) => {
+        if (netResp && netResp.ok) {
+          const copia = netResp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copia)).catch(() => {});
+        }
+        return agregarHeadersAislamiento(netResp);
       })
-      .catch(() => caches.match(event.request).then(agregarCabecerasMultihilo))
+      .catch(() =>
+        caches.match(req).then((cached) =>
+          cached ? agregarHeadersAislamiento(cached) : new Response("Sin conexión", { status: 503 })
+        )
+      )
   );
 });
