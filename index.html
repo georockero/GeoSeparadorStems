@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#121212" />
   <script>
-    ["onnxruntime-web@1.19.2/dist/ort.all.min.js", "lamejs@1.2.1/lame.min.js", "jszip@3.10.1/dist/jszip.min.js"].forEach(p => {
+    ["onnxruntime-web@1.19.2/dist/ort.min.js", "lamejs@1.2.1/lame.min.js", "jszip@3.10.1/dist/jszip.min.js"].forEach(p => {
       const s = document.createElement("script");
       s.src = ["https:", "", "cdn.jsdelivr.net", "npm", p].join("/");
       document.head.appendChild(s);
@@ -345,25 +345,22 @@
 <!-- ========== FIN BLOQUE 2 ========== -->
 
 <!-- ========== INICIO BLOQUE 3 ========== -->
-    .btn-icono {
-      width: 32px;
+    .btn-sm {
       height: 28px;
-      border: none;
+      min-width: 28px;
+      border: 1px solid #475569;
       border-radius: 5px;
-      color: #fff;
+      background: #262626;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
+      padding: 0 7px;
+      transition: all 0.12s;
     }
-    .btn-icono svg { width: 18px; height: 18px; fill: currentColor; }
-    .btn-play-azul { background: #0284c7; }
-    .btn-play-azul:hover { background: #0369a1; }
-    .btn-stop-rojo { background: #dc2626; }
-    .btn-stop-rojo:hover { background: #b91c1c; }
-    .btn-pausa-claro { background: #4ade80; color: #052e16; }
-    .btn-pausa-claro:hover { background: #22c55e; }
+    .btn-sm:hover { background: #334155; }
+    .btn-solo.activo { background: #eab308; color: #18181b; border-color: #fde047; }
+    .btn-mute.activo { background: #dc2626; color: #fff; border-color: #f87171; }
 
     .btn-descarga-indiv {
       height: 28px;
@@ -427,6 +424,33 @@
     }
     .led-metro.pulso-normal { background: #ef4444; box-shadow: 0 0 8px #ef4444; transform: scale(1.2); }
 
+    .barra-bucle-box {
+      background: #171717;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 7px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .btn-bucle {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-bucle:hover { background: #475569; }
+    .btn-bucle.activo { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .rango-bucle-lbl { color: #38bdf8; font-weight: 700; font-variant-numeric: tabular-nums; }
+
     .zona-dos-columnas {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -436,6 +460,7 @@
     }
     @media (max-width: 768px) {
       .zona-dos-columnas { grid-template-columns: 1fr; }
+      .leyenda-atajos-pc { display: none !important; }
     }
     .sub-bloque {
       background: #171717;
@@ -458,6 +483,9 @@
     .fila-tono-inferior {
       display: flex;
       justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       border-top: 1px solid #262626;
       padding-top: 6px;
     }
@@ -501,7 +529,13 @@
       gap: 6px;
     }
     button.btn-toggle-mix svg, button.btn-pausa-mix svg { width: 18px; height: 18px; fill: currentColor; }
+    .btn-play-azul { background: #0284c7; }
+    .btn-play-azul:hover { background: #0369a1; }
+    .btn-stop-rojo { background: #dc2626; }
+    .btn-stop-rojo:hover { background: #b91c1c; }
     button.btn-pausa-mix {
+      background: #4ade80;
+      color: #052e16;
       padding: 10px 14px;
       border: none;
       border-radius: 6px;
@@ -513,35 +547,24 @@
       justify-content: center;
       gap: 6px;
     }
-
-    .selector-formato-box {
+    button.btn-pausa-mix:hover { background: #22c55e; }
+    .leyenda-atajos-pc {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
       background: #171717;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      border: 1px dashed #334155;
+      border-radius: 6px;
+      padding: 5px 10px;
     }
-    .opciones-formato {
-      display: flex;
-      gap: 14px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .opciones-formato label {
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .opciones-formato input[type="radio"] {
-      accent-color: #22c55e;
-      transform: scale(1.15);
-      cursor: pointer;
+    .leyenda-atajos-pc kbd {
+      background: #262626;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #e2e8f0;
+      font-family: monospace;
     }
 
     a.btn-dl, button.btn-dl {
@@ -668,6 +691,16 @@
 <!-- ========== FIN BLOQUE 4 ========== -->
 
 <!-- ========== INICIO BLOQUE 5 ========== -->
+        <!-- Barra Bucle A-B -->
+        <div class="barra-bucle-box">
+          <span style="font-weight:700; color:#cbd5e1;">🔁 Bucle A-B:</span>
+          <button class="btn-bucle" onclick="marcarPuntoA()" title="Marcar inicio (tecla A)">[A] Inicio</button>
+          <button class="btn-bucle" onclick="marcarPuntoB()" title="Marcar fin (tecla B)">[B] Fin</button>
+          <span class="rango-bucle-lbl" id="textoRangoBucle">--:-- → --:--</span>
+          <button class="btn-bucle" id="btnToggleBucle" onclick="alternarBucleAB()" title="Activar/Desactivar bucle (tecla L)">Bucle: OFF</button>
+          <button class="btn-reset-tono" onclick="limpiarBucleAB()" title="Borrar puntos A y B">✕</button>
+        </div>
+
         <!-- Dos bloques lado a lado -->
         <div class="zona-dos-columnas">
           <div class="sub-bloque">
@@ -676,12 +709,12 @@
                 <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 <span>Reproducir mezcla (mix)</span>
               </button>
-              <button class="btn-pausa-mix btn-pausa-claro" onclick="pausarTodo()" title="Pausar mezcla">
+              <button class="btn-pausa-mix" onclick="pausarTodo()" title="Pausar / Reanudar (tecla Espacio)">
                 <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
                 <span>Pausa</span>
               </button>
             </div>
-            <div class="fila-tono-inferior" style="align-items: center; gap: 8px;" title="Doble clic para restaurar a 100%">
+            <div class="fila-tono-inferior" title="Doble clic para restaurar a 100%">
               <span style="font-size: 12px; font-weight: 600; color: #cbd5e1;">🎛️ Volumen Master:</span>
               <input type="range" id="sliderVolMaster" min="0" max="150" value="100" style="width: 120px; accent-color: #4ade80; cursor: pointer;" oninput="actualizarVolumenMaster(this.value)" ondblclick="resetearVolumenMaster()" />
               <span id="textoVolMaster" style="font-size: 12px; font-weight: 700; color: #4ade80; min-width: 38px;">100%</span>
@@ -690,18 +723,29 @@
 
           <div class="sub-bloque">
             <div class="fila-tono-superior">
-              <span style="font-size: 13px; font-weight: 600;">🎚️ Alterar Tono (Semitonos):</span>
+              <span style="font-size: 13px; font-weight: 600;">🎚️ Alterar Tono:</span>
               <div class="controles-tono">
                 <button class="btn-tono" onclick="cambiarTono(-1)" title="Bajar 1 semitono">-</button>
                 <div class="valor-tono" id="textoSemitonos">0 st</div>
                 <button class="btn-tono" onclick="cambiarTono(1)" title="Subir 1 semitono">+</button>
                 <button class="btn-reset-tono" onclick="reiniciarTono()">Reset</button>
               </div>
+              <div class="chip-musical">🎹 <span id="valorTonalidadActual">--</span></div>
             </div>
-            <div class="fila-tono-inferior">
-              <div class="chip-musical">🎹 Tono actual: <span id="valorTonalidadActual">--</span></div>
+            <div class="fila-tono-inferior" style="justify-content: space-between;">
+              <span style="font-size: 13px; font-weight: 600;">🐢 Velocidad (Tempo):</span>
+              <div class="controles-tono">
+                <button class="btn-tono" onclick="cambiarVelocidad(-10)" title="Bajar velocidad 10%">-</button>
+                <div class="valor-tono" id="textoVelocidad">100%</div>
+                <button class="btn-tono" onclick="cambiarVelocidad(10)" title="Subir velocidad 10%">+</button>
+                <button class="btn-reset-tono" onclick="reiniciarVelocidad()">Reset</button>
+              </div>
             </div>
           </div>
+        </div>
+
+        <div class="leyenda-atajos-pc">
+          ⌨️ Atajos teclado: <kbd>Espacio</kbd> Play / Pausa · <kbd>←</kbd> / <kbd>→</kbd> ±5 s · <kbd>A</kbd> Inicio bucle · <kbd>B</kbd> Fin bucle · <kbd>L</kbd> Bucle ON/OFF · <kbd>Esc</kbd> Detener
         </div>
       </div>
 
@@ -1084,6 +1128,8 @@
 <!-- ========== FIN BLOQUE 7 ========== -->
 
 <!-- ========== INICIO BLOQUE 8 ========== -->
+    let velocidadPorcentaje = 100;
+
     function crearProcesadorPitch(ctx) {
       const bufferSize = 8192;
       const node = ctx.createScriptProcessor(bufferSize, 2, 2);
@@ -1106,13 +1152,14 @@
         const outL = e.outputBuffer.getChannelData(0);
         const outR = e.outputBuffer.getChannelData(1);
 
-        if (semitonosActuales === 0) {
+        if (semitonosActuales === 0 && velocidadPorcentaje === 100) {
           outL.set(inL);
           outR.set(inR);
           return;
         }
 
-        const pitchRatio = Math.pow(2, semitonosActuales / 12);
+        const velFactor = velocidadPorcentaje / 100;
+        const pitchRatio = Math.pow(2, semitonosActuales / 12) / velFactor;
         const mask = bufL.length - 1;
 
         for (let i = 0; i < bufferSize; i++) {
@@ -1169,12 +1216,9 @@
     }
 
     function aplicarTonoEnAudios() {
-      if (modoReproduccion === "individual" && pistaIndividualActiva) {
+      if (modoReproduccion === "mix") {
         const pos = obtenerTiempoActualReproduccion();
-        dispararPistasSincronizadas([pistaIndividualActiva], pos);
-      } else if (modoReproduccion === "mix") {
-        const pos = obtenerTiempoActualReproduccion();
-        const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
+        const sel = obtenerPistasDisponibles().filter(id => buffersPorPista[id]);
         dispararPistasSincronizadas(sel, pos);
       }
     }
@@ -1194,6 +1238,25 @@
       document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
       aplicarTonoEnAudios();
       actualizarEstadoBotonWav();
+    }
+
+    function cambiarVelocidad(delta) {
+      velocidadPorcentaje = Math.max(50, Math.min(100, velocidadPorcentaje + delta));
+      const elVel = document.getElementById("textoVelocidad");
+      if (elVel) elVel.innerText = `${velocidadPorcentaje}%`;
+      const bpmAjustado = Math.round(bpmBaseDetectado * (velocidadPorcentaje / 100));
+      const elBpmVivo = document.getElementById("valorBpmVivo");
+      if (elBpmVivo && bpmBaseDetectado) elBpmVivo.innerText = `${bpmAjustado} BPM`;
+      aplicarTonoEnAudios();
+    }
+
+    function reiniciarVelocidad() {
+      velocidadPorcentaje = 100;
+      const elVel = document.getElementById("textoVelocidad");
+      if (elVel) elVel.innerText = "100%";
+      const elBpmVivo = document.getElementById("valorBpmVivo");
+      if (elBpmVivo && bpmBaseDetectado) elBpmVivo.innerText = `${bpmBaseDetectado} BPM`;
+      aplicarTonoEnAudios();
     }
 
     function actualizarBarraCarga(porcentaje) {
@@ -1237,6 +1300,8 @@
     let fuentesActivas = {};
     let gainsPorPista = {};
     let volumenesPistas = {};
+    let pistasSolo = {};
+    let pistasMute = {};
     let volumenMaster = 1.0;
     let nodoMasterGain = null;
     let nodoMezclaPitch = null;
@@ -1245,14 +1310,57 @@
     let offsetPausa = 0;
     let duracionTotalPistas = 0;
 
+    let puntoBucleA = null;
+    let puntoBucleB = null;
+    let bucleABActivo = false;
+
+    function calcularGananciaEfectivaPista(pistaId) {
+      const volBase = (volumenesPistas[pistaId] !== undefined) ? volumenesPistas[pistaId] : 1.0;
+      const hayAlgunSolo = Object.values(pistasSolo).some(v => v === true);
+      if (hayAlgunSolo) {
+        return pistasSolo[pistaId] ? volBase : 0;
+      }
+      return pistasMute[pistaId] ? 0 : volBase;
+    }
+
+    function actualizarGananciasEnVivo() {
+      const hayAlgunSolo = Object.values(pistasSolo).some(v => v === true);
+      obtenerPistasDisponibles().forEach(pid => {
+        const gEfectiva = calcularGananciaEfectivaPista(pid);
+        if (gainsPorPista[pid] && audioCtx) {
+          gainsPorPista[pid].gain.setValueAtTime(gEfectiva, audioCtx.currentTime);
+        }
+        const fila = document.getElementById(`fila_${pid}`);
+        if (fila) {
+          const activa = (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") && gEfectiva > 0;
+          fila.classList.toggle("reproduciendo", activa);
+        }
+        const btnS = document.getElementById(`btnSolo_${pid}`);
+        const btnM = document.getElementById(`btnMute_${pid}`);
+        if (btnS) btnS.classList.toggle("activo", !!pistasSolo[pid]);
+        if (btnM) {
+          btnM.classList.toggle("activo", !!pistasMute[pid]);
+          btnM.style.opacity = (hayAlgunSolo && !pistasSolo[pid]) ? "0.45" : "1";
+        }
+      });
+    }
+
+    function alternarSolo(pistaId) {
+      pistasSolo[pistaId] = !pistasSolo[pistaId];
+      actualizarGananciasEnVivo();
+    }
+
+    function alternarMute(pistaId) {
+      pistasMute[pistaId] = !pistasMute[pistaId];
+      actualizarGananciasEnVivo();
+    }
+
     function actualizarVolumenPista(pistaId, val) {
       const factor = Math.max(0, Math.min(1.5, Number(val) / 100));
       volumenesPistas[pistaId] = factor;
       const lbl = document.getElementById(`volLbl_${pistaId}`);
       if (lbl) lbl.innerText = `${val}%`;
-      if (gainsPorPista[pistaId] && audioCtx) {
-        gainsPorPista[pistaId].gain.setValueAtTime(factor, audioCtx.currentTime);
-      }
+      actualizarGananciasEnVivo();
     }
 
     function resetearVolumenPista(pistaId) {
@@ -1276,6 +1384,56 @@
       actualizarVolumenMaster(100);
     }
 
+    function actualizarUIBucleAB() {
+      const lbl = document.getElementById("textoRangoBucle");
+      const btn = document.getElementById("btnToggleBucle");
+      const txtA = puntoBucleA !== null ? formatearTiempo(puntoBucleA) : "--:--";
+      const txtB = puntoBucleB !== null ? formatearTiempo(puntoBucleB) : "--:--";
+      if (lbl) lbl.innerText = `${txtA} → ${txtB}`;
+      if (btn) {
+        btn.classList.toggle("activo", bucleABActivo);
+        btn.innerText = bucleABActivo ? "Bucle: ON" : "Bucle: OFF";
+      }
+      actualizarProgresoVisual();
+    }
+
+    function marcarPuntoA() {
+      if (duracionTotalPistas <= 0) return;
+      puntoBucleA = obtenerTiempoActualReproduccion();
+      if (puntoBucleB !== null && puntoBucleB <= puntoBucleA + 0.5) {
+        puntoBucleB = null;
+        bucleABActivo = false;
+      }
+      actualizarUIBucleAB();
+    }
+
+    function marcarPuntoB() {
+      if (duracionTotalPistas <= 0) return;
+      const t = obtenerTiempoActualReproduccion();
+      if (puntoBucleA === null) puntoBucleA = 0;
+      if (t <= puntoBucleA + 0.5) {
+        return alert("El punto B debe estar al menos 0.5 segundos después del punto A.");
+      }
+      puntoBucleB = t;
+      bucleABActivo = true;
+      actualizarUIBucleAB();
+    }
+
+    function alternarBucleAB() {
+      if (puntoBucleA === null || puntoBucleB === null) {
+        return alert("Marca primero los puntos [A] Inicio y [B] Fin en la barra de tiempo.");
+      }
+      bucleABActivo = !bucleABActivo;
+      actualizarUIBucleAB();
+    }
+
+    function limpiarBucleAB() {
+      puntoBucleA = null;
+      puntoBucleB = null;
+      bucleABActivo = false;
+      actualizarUIBucleAB();
+    }
+
     function dibujarOndaCanvas(canvas, picos, progresoRatio) {
       if (!canvas || !picos || !picos.length) return;
       const dpr = window.devicePixelRatio || 1;
@@ -1289,6 +1447,23 @@
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, rectW, rectH);
+
+      if (duracionTotalPistas > 0 && (puntoBucleA !== null || puntoBucleB !== null)) {
+        const xA = puntoBucleA !== null ? (puntoBucleA / duracionTotalPistas) * rectW : 0;
+        const xB = puntoBucleB !== null ? (puntoBucleB / duracionTotalPistas) * rectW : xA;
+        if (puntoBucleA !== null && puntoBucleB !== null && xB > xA) {
+          ctx.fillStyle = bucleABActivo ? "rgba(56, 189, 248, 0.22)" : "rgba(148, 163, 184, 0.14)";
+          ctx.fillRect(xA, 0, xB - xA, rectH);
+        }
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.5;
+        if (puntoBucleA !== null) {
+          ctx.beginPath(); ctx.moveTo(xA, 0); ctx.lineTo(xA, rectH); ctx.stroke();
+        }
+        if (puntoBucleB !== null) {
+          ctx.beginPath(); ctx.moveTo(xB, 0); ctx.lineTo(xB, rectH); ctx.stroke();
+        }
+      }
 
       const midY = rectH / 2;
       const n = picos.length;
@@ -1327,6 +1502,7 @@
 
     function actualizarBotonesVisuales() {
       const btnMix = document.getElementById("btnToggleMix");
+      if (!btnMix) return;
       if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") {
         btnMix.classList.remove("btn-play-azul");
         btnMix.classList.add("btn-stop-rojo");
@@ -1336,27 +1512,13 @@
         btnMix.classList.add("btn-play-azul");
         btnMix.innerHTML = `${SVG_PLAY}<span>Reproducir mezcla (mix)</span>`;
       }
-
-      document.querySelectorAll(".btn-toggle-pista").forEach(btn => {
-        const pid = btn.dataset.pista;
-        if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pid) {
-          btn.classList.remove("btn-play-azul");
-          btn.classList.add("btn-stop-rojo");
-          btn.title = "Detener pista";
-          btn.innerHTML = SVG_STOP;
-        } else {
-          btn.classList.remove("btn-stop-rojo");
-          btn.classList.add("btn-play-azul");
-          btn.title = "Reproducir pista";
-          btn.innerHTML = SVG_PLAY;
-        }
-      });
     }
 
     function obtenerTiempoActualReproduccion() {
-      if (modoReproduccion === "individual" || modoReproduccion === "mix") {
+      if (modoReproduccion === "mix") {
         if (!audioCtx) return offsetPausa;
-        return Math.min(duracionTotalPistas, offsetPausa + (audioCtx.currentTime - tiempoInicioContexto));
+        const velFactor = velocidadPorcentaje / 100;
+        return Math.min(duracionTotalPistas, offsetPausa + (audioCtx.currentTime - tiempoInicioContexto) * velFactor);
       }
       return offsetPausa;
     }
@@ -1382,6 +1544,7 @@
       offsetPausa = Math.max(0, Math.min(desdeSegundo, duracionTotalPistas));
       const instanteArranque = audioCtx.currentTime + 0.03;
       tiempoInicioContexto = instanteArranque;
+      const velFactor = velocidadPorcentaje / 100;
 
       if (!nodoMezclaPitch) nodoMezclaPitch = audioCtx.createGain();
       if (!nodoMasterGain) nodoMasterGain = audioCtx.createGain();
@@ -1390,7 +1553,7 @@
       try { nodoMezclaPitch.disconnect(); } catch (e) {}
       try { nodoMasterGain.disconnect(); } catch (e) {}
 
-      if (semitonosActuales === 0) {
+      if (semitonosActuales === 0 && velocidadPorcentaje === 100) {
         nodoMezclaPitch.connect(nodoMasterGain);
       } else {
         if (!nodoPitchUnico) nodoPitchUnico = crearProcesadorPitch(audioCtx);
@@ -1405,11 +1568,12 @@
         if (!buf) return;
 
         const gainNode = audioCtx.createGain();
-        const vol = (volumenesPistas[id] !== undefined) ? volumenesPistas[id] : 1.0;
-        gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+        const gEfectiva = calcularGananciaEfectivaPista(id);
+        gainNode.gain.setValueAtTime(gEfectiva, audioCtx.currentTime);
 
         const source = audioCtx.createBufferSource();
         source.buffer = buf;
+        source.playbackRate.setValueAtTime(velFactor, audioCtx.currentTime);
         source.connect(gainNode);
         gainNode.connect(nodoMezclaPitch);
         source.start(instanteArranque, offsetPausa);
@@ -1424,6 +1588,15 @@
 
       const actual = obtenerTiempoActualReproduccion();
       const total = duracionTotalPistas;
+      const velFactor = velocidadPorcentaje / 100;
+
+      if (modoReproduccion === "mix" && bucleABActivo && puntoBucleA !== null && puntoBucleB !== null && actual >= puntoBucleB) {
+        ultimoBeatProgramado = -1;
+        const todas = obtenerPistasDisponibles().filter(id => buffersPorPista[id]);
+        dispararPistasSincronizadas(todas, puntoBucleA);
+        return;
+      }
+
       const ratio = actual / total;
       const porcentaje = ratio * 100;
 
@@ -1431,31 +1604,30 @@
       document.getElementById("tiempoTotal").innerText = formatearTiempo(total);
       document.getElementById("cursorTiempo").value = porcentaje;
 
-      if ((modoReproduccion === "individual" || modoReproduccion === "mix") && actual >= total - 0.05) {
+      if (modoReproduccion === "mix" && actual >= total - 0.05) {
         detenerTodo();
         return;
       }
 
-      if (modoReproduccion === "individual" || modoReproduccion === "mix") {
-        if (listaBeatsSegundos.length > 0) {
-          for (let i = 0; i < listaBeatsSegundos.length; i++) {
-            const tBeat = listaBeatsSegundos[i];
-            if (tBeat >= actual - 0.01 && tBeat <= actual + 0.12) {
-              if (i > ultimoBeatProgramado) {
-                ultimoBeatProgramado = i;
-                if (i > 0) {
-                  const diff = listaBeatsSegundos[i] - listaBeatsSegundos[i - 1];
-                  if (diff > 0.25 && diff < 1.3) {
-                    const bpmDinamico = Math.round(60 / diff);
-                    document.getElementById("valorBpmVivo").innerText = `${bpmDinamico} BPM`;
-                  }
-                }
-                if (metronomoActivo) {
-                  programarClicMetronomoEnTiempo(tBeat - actual);
+      if (modoReproduccion === "mix" && listaBeatsSegundos.length > 0) {
+        const ventanaAnticipo = 0.12 * velFactor;
+        for (let i = 0; i < listaBeatsSegundos.length; i++) {
+          const tBeat = listaBeatsSegundos[i];
+          if (tBeat >= actual - 0.015 && tBeat <= actual + ventanaAnticipo) {
+            if (i > ultimoBeatProgramado) {
+              ultimoBeatProgramado = i;
+              if (i > 0) {
+                const diff = listaBeatsSegundos[i] - listaBeatsSegundos[i - 1];
+                if (diff > 0.25 && diff < 1.3) {
+                  const bpmDinamico = Math.round((60 / diff) * velFactor);
+                  document.getElementById("valorBpmVivo").innerText = `${bpmDinamico} BPM`;
                 }
               }
-              break;
+              if (metronomoActivo) {
+                programarClicMetronomoEnTiempo((tBeat - actual) / velFactor);
+              }
             }
+            break;
           }
         }
       }
@@ -1473,8 +1645,9 @@
       pistaIndividualActiva = "";
       ultimoBeatProgramado = -1;
       document.getElementById("labelModoReproduccion").innerText = "Detenido";
-      document.getElementById("valorBpmVivo").innerText = `${bpmBaseDetectado} BPM`;
-      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
+      const bpmAjustado = Math.round(bpmBaseDetectado * (velocidadPorcentaje / 100));
+      document.getElementById("valorBpmVivo").innerText = `${bpmAjustado} BPM`;
+      actualizarGananciasEnVivo();
       actualizarBotonesVisuales();
       document.querySelectorAll("canvas.canvas-onda").forEach(cv => {
         if (cv._picosOnda) dibujarOndaCanvas(cv, cv._picosOnda, 0);
@@ -1484,48 +1657,15 @@
     }
 
     function pausarTodo() {
-      if (modoReproduccion === "individual") {
-        offsetPausa = obtenerTiempoActualReproduccion();
-        detenerFuentesActivas();
-        modoReproduccion = "pausado_ind";
-        document.getElementById("labelModoReproduccion").innerText = "⏸️ Pausado";
-      } else if (modoReproduccion === "pausado_ind") {
-        dispararPistasSincronizadas([pistaIndividualActiva], offsetPausa);
-        modoReproduccion = "individual";
-        ultimoBeatProgramado = -1;
-        document.getElementById("labelModoReproduccion").innerText = "▶️ Reproduciendo pista";
-      } else if (modoReproduccion === "mix") {
+      if (modoReproduccion === "mix") {
         offsetPausa = obtenerTiempoActualReproduccion();
         detenerFuentesActivas();
         modoReproduccion = "pausado_mix";
         document.getElementById("labelModoReproduccion").innerText = "⏸️ Mezcla pausada";
+        actualizarGananciasEnVivo();
       } else if (modoReproduccion === "pausado_mix") {
         reproducirMix();
       }
-    }
-
-    function alternarIndividual(pistaId, nombrePista) {
-      if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pistaId) {
-        detenerTodo();
-        return;
-      }
-
-      const tiempoPrevio = (modoReproduccion !== "ninguno") ? obtenerTiempoActualReproduccion() : 0;
-      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
-      document.querySelectorAll(".chk-pista").forEach(chk => { chk.checked = (chk.value === pistaId); });
-
-      if (!buffersPorPista[pistaId]) {
-        return alert("Esta pista aún se está terminando de decodificar, intenta en 2 segundos.");
-      }
-
-      dispararPistasSincronizadas([pistaId], tiempoPrevio);
-      modoReproduccion = "individual";
-      pistaIndividualActiva = pistaId;
-      ultimoBeatProgramado = -1;
-      actualizarBotonesVisuales();
-      document.getElementById("labelModoReproduccion").innerText = `Solo: ${nombrePista}`;
-      const fila = document.getElementById(`fila_${pistaId}`);
-      if (fila) fila.classList.add("reproduciendo");
     }
 
     function alternarMix() {
@@ -1537,38 +1677,36 @@
     }
 
     function reproducirMix() {
-      const seleccionadas = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
-      if (!seleccionadas.length) return alert("Marca al menos una pista lista para reproducir la mezcla.");
+      const todas = obtenerPistasDisponibles().filter(id => buffersPorPista[id]);
+      if (!todas.length) return alert("Aún no hay pistas listas para reproducir.");
 
-      const tiempoPrevio = (modoReproduccion !== "ninguno") ? obtenerTiempoActualReproduccion() : 0;
-      document.querySelectorAll(".fila-pista").forEach(f => f.classList.remove("reproduciendo"));
-
-      dispararPistasSincronizadas(seleccionadas, tiempoPrevio);
-      seleccionadas.forEach(id => {
-        const fila = document.getElementById(`fila_${id}`);
-        if (fila) fila.classList.add("reproduciendo");
-      });
+      const tiempoPrevio = (modoReproduccion !== "ninguno") ? obtenerTiempoActualReproduccion() : (bucleABActivo && puntoBucleA !== null ? puntoBucleA : 0);
+      dispararPistasSincronizadas(todas, tiempoPrevio);
 
       modoReproduccion = "mix";
       pistaIndividualActiva = "";
       ultimoBeatProgramado = -1;
+      actualizarGananciasEnVivo();
       actualizarBotonesVisuales();
-      document.getElementById("labelModoReproduccion").innerText = `Reproduciendo Mezcla (${seleccionadas.length} pistas)`;
+      document.getElementById("labelModoReproduccion").innerText = "▶️ Reproduciendo Mezcla";
+    }
+
+    function saltarATiempo(nuevoTiempo) {
+      if (duracionTotalPistas <= 0) return;
+      const tClamped = Math.max(0, Math.min(duracionTotalPistas - 0.05, nuevoTiempo));
+      ultimoBeatProgramado = -1;
+      offsetPausa = tClamped;
+      if (modoReproduccion === "mix") {
+        const todas = obtenerPistasDisponibles().filter(id => buffersPorPista[id]);
+        dispararPistasSincronizadas(todas, tClamped);
+      }
+      actualizarProgresoVisual();
     }
 
     document.getElementById("cursorTiempo").addEventListener("input", (e) => {
       if (duracionTotalPistas <= 0) return;
       const nuevoTiempo = (parseFloat(e.target.value) / 100) * duracionTotalPistas;
-      ultimoBeatProgramado = -1;
-      offsetPausa = nuevoTiempo;
-
-      if (modoReproduccion === "individual") {
-        dispararPistasSincronizadas([pistaIndividualActiva], nuevoTiempo);
-      } else if (modoReproduccion === "mix") {
-        const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
-        dispararPistasSincronizadas(sel, nuevoTiempo);
-      }
-      actualizarProgresoVisual();
+      saltarATiempo(nuevoTiempo);
     });
 <!-- ========== FIN BLOQUE 9B ========== -->
 
@@ -1619,9 +1757,6 @@
           btnMix.innerHTML = `<span>${textoBoton}</span>`;
         }
       }
-      document.querySelectorAll(".btn-toggle-pista").forEach(btn => {
-        btn.disabled = bloquear;
-      });
     }
 
     async function cargarAudiosSecuencialmente(colaDescargas) {
@@ -1664,8 +1799,11 @@
 
     function construirListaPistas(ondas, modoLocal = false, bufferLocal = null, buffersOnnx = null) {
       detenerTodo();
+      limpiarBucleAB();
       buffersPorPista = {};
       volumenesPistas = {};
+      pistasSolo = {};
+      pistasMute = {};
       mp3BlobsEnMemoria = {};
       zipWavPrecargadoBlob = null;
       precargandoZipWav = false;
@@ -1687,6 +1825,8 @@
         if (infoOnda.vacia) return;
 
         volumenesPistas[pista.id] = 1.0;
+        pistasSolo[pista.id] = false;
+        pistasMute[pista.id] = false;
         const nombreArchivo = modoLocal ? `${nombreActual}.mp3` : `${nombreActual}_${pista.etiqueta}.mp3`;
         const urlAudio = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(nombreArchivo)}`;
 
@@ -1713,9 +1853,7 @@
         chk.className = "chk-pista";
         chk.value = pista.id;
         chk.checked = true;
-        chk.addEventListener("change", () => {
-          if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") reproducirMix();
-        });
+        chk.title = "Incluir pista en Descargar Mix seleccionado";
 
         const infoDiv = document.createElement("div");
         infoDiv.className = "info-pista";
@@ -1736,18 +1874,7 @@
         ondaDiv.addEventListener("click", (ev) => {
           const rect = ondaDiv.getBoundingClientRect();
           const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-          if (duracionTotalPistas > 0) {
-            const nuevoTiempo = ratio * duracionTotalPistas;
-            ultimoBeatProgramado = -1;
-            offsetPausa = nuevoTiempo;
-            if (modoReproduccion === "individual") {
-              dispararPistasSincronizadas([pistaIndividualActiva], nuevoTiempo);
-            } else if (modoReproduccion === "mix") {
-              const sel = obtenerSeleccionadas().filter(id => buffersPorPista[id]);
-              dispararPistasSincronizadas(sel, nuevoTiempo);
-            }
-            actualizarProgresoVisual();
-          }
+          saltarATiempo(ratio * duracionTotalPistas);
         });
 
         const volBox = document.createElement("div");
@@ -1758,31 +1885,28 @@
         const controles = document.createElement("div");
         controles.className = "controles-fila";
 
-        const btnToggle = document.createElement("button");
-        btnToggle.className = "btn-icono btn-play-azul btn-toggle-pista";
-        btnToggle.dataset.pista = pista.id;
-        btnToggle.title = "Reproducir pista";
-        btnToggle.innerHTML = SVG_PLAY;
-        btnToggle.onclick = () => alternarIndividual(pista.id, pista.nombre);
-
-        const btnPausa = document.createElement("button");
-        btnPausa.className = "btn-icono btn-pausa-claro";
-        btnPausa.title = "Pausar / Reanudar";
-        btnPausa.innerHTML = SVG_PAUSE;
-        btnPausa.onclick = () => {
-          if ((modoReproduccion === "individual" || modoReproduccion === "pausado_ind") && pistaIndividualActiva === pista.id) {
-            pausarTodo();
-          }
-        };
-
-        controles.appendChild(btnToggle);
-        controles.appendChild(btnPausa);
-
         if (!modoLocal) {
+          const btnSolo = document.createElement("button");
+          btnSolo.className = "btn-sm btn-solo";
+          btnSolo.id = `btnSolo_${pista.id}`;
+          btnSolo.title = "Solo (escuchar únicamente esta pista)";
+          btnSolo.innerText = "S";
+          btnSolo.onclick = () => alternarSolo(pista.id);
+
+          const btnMute = document.createElement("button");
+          btnMute.className = "btn-sm btn-mute";
+          btnMute.id = `btnMute_${pista.id}`;
+          btnMute.title = "Mute (silenciar esta pista)";
+          btnMute.innerText = "M";
+          btnMute.onclick = () => alternarMute(pista.id);
+
           const btnIndiv = document.createElement("button");
           btnIndiv.className = "btn-descarga-indiv";
           btnIndiv.innerText = "⬇️ MP3";
           btnIndiv.onclick = () => descargarPistaIndividualUnificada(pista.id, pista.etiqueta);
+
+          controles.appendChild(btnSolo);
+          controles.appendChild(btnMute);
           controles.appendChild(btnIndiv);
         }
 
@@ -2267,12 +2391,8 @@
 <!-- ========== FIN BLOQUE 12B ========== -->
 
 <!-- ========== INICIO BLOQUE 13 ========== -->
-    let motorActivoTexto = "Auto-detectando...";
+    let motorActivoTexto = "CPU";
     let sesionCpu = null;
-    let sesionGpu = null;
-    let ganadorMotor = null;
-    let tiempoCpuMs = Infinity;
-    let tiempoGpuMs = Infinity;
     let modeloBufferCache = null;
     let hilosCpuCache = 1;
     const ES_MOVIL = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -2290,7 +2410,7 @@
     async function asegurarLibreriasWeb() {
       const cdnBase = ["https:", "", "cdn.jsdelivr.net", "npm"].join("/");
       if (!window.ort) {
-        await cargarScriptExterno(`${cdnBase}/onnxruntime-web@1.19.2/dist/ort.all.min.js`);
+        await cargarScriptExterno(`${cdnBase}/onnxruntime-web@1.19.2/dist/ort.min.js`);
       }
       if (!window.lamejs) {
         await cargarScriptExterno(`${cdnBase}/lamejs@1.2.1/lame.min.js`);
@@ -2307,8 +2427,7 @@
 
     async function prepararMotoresDemucs(estadoEl) {
       await asegurarLibreriasWeb();
-      if (ganadorMotor === "cpu" && sesionCpu) return;
-      if (ganadorMotor === "gpu" && sesionGpu) return;
+      if (sesionCpu) return;
 
       if (!modeloBufferCache) {
         const cacheName = "geoseparador-onnx-v2";
@@ -2339,83 +2458,21 @@
       hilosCpuCache = usarMultihilo ? Math.min(ES_MOVIL ? 4 : 8, nucleosTotales) : 1;
       ort.env.wasm.numThreads = hilosCpuCache;
 
-      if (!sesionCpu) {
-        estadoEl.innerText = `⚙️ Preparando CPU (${hilosCpuCache} núcleos)...`;
-        await new Promise(r => setTimeout(r, 30));
-        sesionCpu = await ort.InferenceSession.create(modeloBufferCache, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all"
-        });
-      }
-
-      if (!ES_MOVIL && !sesionGpu && "gpu" in navigator) {
-        try {
-          const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-          if (adapter) {
-            estadoEl.innerText = "🚀 Preparando GPU WebGPU para prueba de velocidad...";
-            await new Promise(r => setTimeout(r, 30));
-            sesionGpu = await ort.InferenceSession.create(modeloBufferCache, {
-              executionProviders: ["webgpu"],
-              graphOptimizationLevel: "all"
-            });
-          }
-        } catch (eGpu) {
-          sesionGpu = null;
-        }
-      }
+      estadoEl.innerText = `⚙️ Preparando CPU (${hilosCpuCache} núcleos)...`;
+      await new Promise(r => setTimeout(r, 30));
+      sesionCpu = await ort.InferenceSession.create(modeloBufferCache, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all"
+      });
 
       modeloBufferCache = null;
-
-      if (!sesionGpu) {
-        ganadorMotor = "cpu";
-        motorActivoTexto = ES_MOVIL
-          ? `📱 Móvil CPU (${hilosCpuCache} núcleos)`
-          : `⚙️ ${hilosCpuCache} núcleos CPU`;
-      } else {
-        ganadorMotor = null;
-        tiempoCpuMs = Infinity;
-        tiempoGpuMs = Infinity;
-        motorActivoTexto = `⚙️ Probando CPU (${hilosCpuCache} núcleos)`;
-      }
+      motorActivoTexto = ES_MOVIL
+        ? `📱 Móvil CPU (${hilosCpuCache} núcleos)`
+        : `⚙️ ${hilosCpuCache} núcleos CPU`;
       sesionOnnx = sesionCpu;
     }
 
     async function ejecutarFragmentoAuto(feeds, pasoActual) {
-      if (ganadorMotor === "gpu" && sesionGpu) {
-        return await sesionGpu.run(feeds);
-      }
-      if (ganadorMotor === "cpu" || !sesionGpu) {
-        return await sesionCpu.run(feeds);
-      }
-
-      if (pasoActual === 1) {
-        motorActivoTexto = `⚙️ Test CPU (${hilosCpuCache} núcleos)`;
-        const t0 = performance.now();
-        const res = await sesionCpu.run(feeds);
-        tiempoCpuMs = performance.now() - t0;
-        motorActivoTexto = `🚀 Test GPU WebGPU`;
-        return res;
-      }
-
-      if (pasoActual === 2) {
-        const t0 = performance.now();
-        const res = await sesionGpu.run(feeds);
-        tiempoGpuMs = performance.now() - t0;
-
-        if (tiempoGpuMs < tiempoCpuMs) {
-          ganadorMotor = "gpu";
-          motorActivoTexto = `🚀 GPU WebGPU (Auto)`;
-          try { if (sesionCpu) sesionCpu.release(); } catch (e) {}
-          sesionCpu = null;
-        } else {
-          ganadorMotor = "cpu";
-          motorActivoTexto = `⚙️ ${hilosCpuCache} núcleos CPU (Auto)`;
-          try { if (sesionGpu) sesionGpu.release(); } catch (e) {}
-          sesionGpu = null;
-        }
-        return res;
-      }
-
       return await sesionCpu.run(feeds);
     }
 <!-- ========== FIN BLOQUE 13 ========== -->
@@ -2604,6 +2661,7 @@
 
       detenerTodo();
       reiniciarTono();
+      reiniciarVelocidad();
       esModoOffline = false;
       esModoOnnx = true;
       bloquearTarjetasCarga(true);
@@ -2634,7 +2692,7 @@
         listaBeatsSegundos = analisis.beats;
 
         await prepararMotoresDemucs(estado);
-        const session = sesionCpu || sesionGpu;
+        const session = sesionCpu;
         actualizarBarraCarga(35);
 
         const sr = 44100;
@@ -2818,6 +2876,7 @@
 
       detenerTodo();
       reiniciarTono();
+      reiniciarVelocidad();
       esModoOffline = false;
       esModoOnnx = false;
       procesoCancelado = false;
@@ -2934,6 +2993,37 @@
         bloquearTarjetasCarga(false);
       }
     }
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (duracionTotalPistas <= 0) return;
+
+      const tecla = e.key.toLowerCase();
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (modoReproduccion === "mix" || modoReproduccion === "pausado_mix") pausarTodo();
+        else reproducirMix();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        saltarATiempo(obtenerTiempoActualReproduccion() - 5);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        saltarATiempo(obtenerTiempoActualReproduccion() + 5);
+      } else if (tecla === "a") {
+        e.preventDefault();
+        marcarPuntoA();
+      } else if (tecla === "b") {
+        e.preventDefault();
+        marcarPuntoB();
+      } else if (tecla === "l") {
+        e.preventDefault();
+        alternarBucleAB();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        detenerTodo();
+      }
+    });
 
     window.addEventListener("beforeunload", (e) => {
       const procesandoAhora = document.getElementById("dz4Pistas")?.classList.contains("disabled-card");
