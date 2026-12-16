@@ -632,44 +632,34 @@
       <div class="seccion-box" id="seccionDescargas">
         <div class="titulo-seccion">3. Descargas</div>
         <div class="bloque-centrado" id="contenedorBotonesDescargaOnline">
-          <div class="selector-formato-box">
-            <span style="font-size: 13px; font-weight: 600; color: #cbd5e1;">💾 Formato de descarga:</span>
-            <div class="opciones-formato">
-              <label>
-                <input type="radio" name="formatoDescarga" value="mp3" checked onchange="actualizarEnlacesDescargaIndividual()" />
-                <span>.MP3 (320 kbps)</span>
-              </label>
-              <label>
-                <input type="radio" name="formatoDescarga" value="wav" onchange="actualizarEnlacesDescargaIndividual()" />
-                <span>.WAV (Estudio)</span>
-              </label>
-            </div>
-          </div>
-
           <button class="btn-dl btn-karaoke" onclick="descargarPresetMezcla('sin_voz')">
-            🎤 Descargar sin voz (Karaoke)
+            🎤 Descargar Karaoke (Sin Voz - MP3)
           </button>
 
           <button class="btn-dl btn-bt-guit" id="btnBtSinGuitarra" onclick="descargarPresetMezcla('sin_guitarra')">
-            🎸 Descargar backing track (sin guitarra)
+            🎸 Descargar Backing Track (Sin Guitarra - MP3)
           </button>
 
           <button class="btn-dl btn-bt-guit-voz" id="btnBtSinGuitarraVoz" onclick="descargarPresetMezcla('sin_guitarra_voz')">
-            🎶 Descargar backing track (sin guitarra y sin voz)
+            🎶 Descargar Backing Track (Sin Guitarra y Voz - MP3)
           </button>
 
           <button class="btn-dl btn-mix-dl" onclick="descargarPistaCombinada()">
-            🎛️ Descargar mezcla (mix)
+            🎛️ Descargar Mix seleccionado (MP3)
           </button>
 
-          <button class="btn-dl btn-zip" onclick="descargarPistasSeparadas()">
-            📦 Descargar pistas seleccionadas en carpeta .zip
+          <button class="btn-dl btn-zip" onclick="descargarTodasZipMp3()">
+            📦 Descargar todas las pistas en .ZIP (MP3)
+          </button>
+
+          <button class="btn-dl btn-offline-dl" id="btnZipWavEstudio" onclick="descargarTodasZipWav()">
+            🎼 Descargar todas las pistas en .ZIP (WAV)
           </button>
         </div>
 
         <div class="bloque-centrado" id="contenedorBotonesDescargaOffline" style="display: none;">
           <button class="btn-dl btn-offline-dl" id="btnDescargarOffline" onclick="descargarAudioOfflineTranspuesto()">
-            ⬇️ Descargar canción con tono alterado (Sin Internet - WAV Estudio)
+            ⬇️ Descargar canción con tono alterado (Sin Internet - WAV)
           </button>
         </div>
       </div>
@@ -1019,7 +1009,7 @@
       document.getElementById("textoSemitonos").innerText = `${signo}${semitonosActuales} st`;
       document.getElementById("valorTonalidadActual").innerText = calcularTonalidadTranspuesta(tonalidadOriginal, semitonosActuales);
       aplicarTonoEnAudios();
-      actualizarEnlacesDescargaIndividual();
+      actualizarEstadoBotonWav();
     }
 
     function reiniciarTono() {
@@ -1027,20 +1017,7 @@
       document.getElementById("textoSemitonos").innerText = "0 st";
       document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
       aplicarTonoEnAudios();
-      actualizarEnlacesDescargaIndividual();
-    }
-
-    function actualizarEnlacesDescargaIndividual() {
-      const fmt = obtenerFormatoSeleccionado();
-      document.querySelectorAll(".btn-descarga-indiv").forEach(btn => {
-        const archivo = btn.dataset.archivo;
-        if (esModoOnnx) {
-          btn.innerText = `⬇️ ${fmt.toUpperCase()}`;
-        } else if (archivo) {
-          btn.href = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(archivo)}?tono=${semitonosActuales}&formato=${fmt}`;
-          btn.innerText = `⬇️ ${fmt.toUpperCase()}`;
-        }
-      });
+      actualizarEstadoBotonWav();
     }
 
     function actualizarBarraCarga(porcentaje) {
@@ -1326,6 +1303,10 @@
 <!-- ========== FIN BLOQUE 9 ========== -->
 
 <!-- ========== INICIO BLOQUE 10A ========== -->
+    let mp3BlobsEnMemoria = {};
+    let zipWavPrecargadoBlob = null;
+    let precargandoZipWav = false;
+
     function bloquearControlesReproduccion(bloquear, textoBoton = "") {
       const btnMix = document.getElementById("btnToggleMix");
       if (btnMix) {
@@ -1350,7 +1331,9 @@
         bloquearControlesReproduccion(true, `⏳ Cargando pistas (${cargadas}/${total})... Espera`);
         try {
           const resp = await fetch(item.urlAudio, { headers: { "Bypass-Tunnel-Reminder": "true" } });
-          const arrayBuf = await resp.arrayBuffer();
+          const blobMp3 = await resp.blob();
+          mp3BlobsEnMemoria[item.pistaId] = blobMp3;
+          const arrayBuf = await blobMp3.arrayBuffer();
           const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
           buffersPorPista[item.pistaId] = audioBuf;
           cargadas++;
@@ -1366,17 +1349,20 @@
 
       bloquearControlesReproduccion(false);
       actualizarBotonesVisuales();
+      iniciarPrecargaSilenciosaZipWav();
     }
 
     function construirListaPistas(ondas, modoLocal = false, bufferLocal = null, buffersOnnx = null) {
       detenerTodo();
       buffersPorPista = {};
+      mp3BlobsEnMemoria = {};
+      zipWavPrecargadoBlob = null;
+      precargandoZipWav = false;
       nodosPitchPorPista = {};
       duracionTotalPistas = 0;
       const contenedor = document.getElementById("contenedorListaPistas");
       contenedor.innerHTML = "";
       const colaDescargas = [];
-      const fmt = obtenerFormatoSeleccionado();
 
       let listaAProcesar = CATALOGO_PISTAS;
       if (modoLocal) {
@@ -1474,21 +1460,11 @@
         controles.appendChild(btnPausa);
 
         if (!modoLocal) {
-          if (buffersOnnx) {
-            const btnIndiv = document.createElement("button");
-            btnIndiv.className = "btn-descarga-indiv";
-            btnIndiv.innerText = `⬇️ ${fmt.toUpperCase()}`;
-            btnIndiv.onclick = () => descargarPistaOnnxIndividual(pista.id, pista.etiqueta);
-            controles.appendChild(btnIndiv);
-          } else {
-            const btnIndiv = document.createElement("a");
-            btnIndiv.className = "btn-descarga-indiv";
-            btnIndiv.dataset.archivo = nombreArchivo;
-            btnIndiv.href = `${urlAudio}?tono=${semitonosActuales}&formato=${fmt}`;
-            btnIndiv.target = "_blank";
-            btnIndiv.innerText = `⬇️ ${fmt.toUpperCase()}`;
-            controles.appendChild(btnIndiv);
-          }
+          const btnIndiv = document.createElement("button");
+          btnIndiv.className = "btn-descarga-indiv";
+          btnIndiv.innerText = "⬇️ MP3";
+          btnIndiv.onclick = () => descargarPistaIndividualUnificada(pista.id, pista.etiqueta);
+          controles.appendChild(btnIndiv);
         }
 
         fila.appendChild(chk);
@@ -1503,6 +1479,7 @@
       } else {
         bloquearControlesReproduccion(false);
         actualizarBotonesVisuales();
+        actualizarEstadoBotonWav();
       }
 
       if (timerCursor) clearInterval(timerCursor);
@@ -1615,7 +1592,7 @@
     function exportarBufferAMp3(audioBuffer) {
       const sr = audioBuffer.sampleRate;
       const numCanales = Math.min(2, audioBuffer.numberOfChannels);
-      const mp3encoder = new lamejs.Mp3Encoder(numCanales, sr, 320);
+      const mp3encoder = new lamejs.Mp3Encoder(numCanales, sr, 192);
       const len = audioBuffer.length;
       const left = new Int16Array(len);
       const right = numCanales > 1 ? new Int16Array(len) : null;
@@ -1682,7 +1659,7 @@
     }
 <!-- ========== FIN BLOQUE 11 ========== -->
 
-<!-- ========== INICIO BLOQUE 12 ========== -->
+<!-- ========== INICIO BLOQUE 12A ========== -->
     function mezclarBuffersOnnx(listaIds) {
       const ref = buffersPorPista[listaIds[0]];
       const mixBuf = audioCtx.createBuffer(ref.numberOfChannels, ref.length, ref.sampleRate);
@@ -1706,21 +1683,89 @@
       a.click();
     }
 
-    async function descargarPistaOnnxIndividual(pistaId, etiqueta) {
-      const buf = buffersPorPista[pistaId];
-      if (!buf) return;
-      const fmt = obtenerFormatoSeleccionado();
+    async function descargarDesdeColabDirecto(urlPeticion, nombreArchivo, mensajeEspera) {
       const estado = document.getElementById("estado");
-      estado.innerText = `⏳ Generando archivo ${etiqueta}.${fmt}...`;
-      await new Promise(r => setTimeout(r, 40));
-      const proc = aplicarPitchABuffer(buf, semitonosActuales);
-      const blob = fmt === "mp3" ? exportarBufferAMp3(proc) : exportarBufferAWav(proc);
-      const signo = semitonosActuales > 0 ? "+" : "";
-      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
-      dispararDescargaBlob(blob, `${nombreActual}_${etiqueta}${sufTono}.${fmt}`);
-      estado.innerText = `✅ ¡Descargado: ${nombreActual}_${etiqueta}${sufTono}.${fmt}!`;
+      estado.innerText = mensajeEspera;
+      try {
+        const resp = await fetch(urlPeticion, { headers: { "Bypass-Tunnel-Reminder": "true" } });
+        if (!resp.ok) throw new Error("Respuesta inválida del servidor");
+        const contentType = resp.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          const errJson = await resp.json();
+          throw new Error(errJson.error || "Error en Colab");
+        }
+        const blob = await resp.blob();
+        dispararDescargaBlob(blob, nombreArchivo);
+        estado.innerText = `✅ ¡Descargado: ${nombreArchivo}!`;
+        return blob;
+      } catch (err) {
+        estado.innerText = "❌ Se perdió la conexión con Colab. Aún puedes tocar en vivo y descargar los MP3 individuales o el .ZIP MP3 en 0 st desde memoria.";
+        return null;
+      }
     }
 
+    function actualizarEstadoBotonWav() {
+      const btnWav = document.getElementById("btnZipWavEstudio");
+      if (!btnWav) return;
+      if (esModoOnnx || semitonosActuales !== 0 || zipWavPrecargadoBlob) {
+        btnWav.disabled = false;
+        btnWav.innerText = "🎼 Descargar todas las pistas en .ZIP (WAV)";
+      } else if (precargandoZipWav) {
+        btnWav.disabled = true;
+        btnWav.innerText = "⏳ Precargando todas las pistas en .ZIP (WAV)...";
+      } else {
+        btnWav.disabled = false;
+        btnWav.innerText = "🎼 Descargar todas las pistas en .ZIP (WAV)";
+      }
+    }
+
+    async function iniciarPrecargaSilenciosaZipWav() {
+      if (esModoOnnx || esModoOffline) return;
+      const disponibles = obtenerPistasDisponibles();
+      if (!disponibles.length || zipWavPrecargadoBlob || precargandoZipWav) return;
+
+      precargandoZipWav = true;
+      actualizarEstadoBotonWav();
+      try {
+        const urlZip = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=0&formato=wav`;
+        const resp = await fetch(urlZip, { headers: { "Bypass-Tunnel-Reminder": "true" } });
+        if (resp.ok && !(resp.headers.get("content-type") || "").includes("application/json")) {
+          zipWavPrecargadoBlob = await resp.blob();
+        }
+      } catch (e) {}
+      precargandoZipWav = false;
+      actualizarEstadoBotonWav();
+    }
+
+    async function descargarPistaIndividualUnificada(pistaId, etiqueta) {
+      const estado = document.getElementById("estado");
+      const signo = semitonosActuales > 0 ? "+" : "";
+      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
+      const nombreOut = `${nombreActual}_${etiqueta}${sufTono}.mp3`;
+
+      if (esModoOnnx) {
+        const buf = buffersPorPista[pistaId];
+        if (!buf) return;
+        estado.innerText = `⏳ Generando ${nombreOut}...`;
+        await new Promise(r => setTimeout(r, 40));
+        const proc = aplicarPitchABuffer(buf, semitonosActuales);
+        dispararDescargaBlob(exportarBufferAMp3(proc), nombreOut);
+        estado.innerText = `✅ ¡Descargado: ${nombreOut}!`;
+        return;
+      }
+
+      if (semitonosActuales === 0 && mp3BlobsEnMemoria[pistaId]) {
+        dispararDescargaBlob(mp3BlobsEnMemoria[pistaId], nombreOut);
+        estado.innerText = `✅ ¡Descargado al instante desde memoria: ${nombreOut}!`;
+        return;
+      }
+
+      const urlPeticion = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(`${nombreActual}_${etiqueta}.mp3`)}?tono=${semitonosActuales}&formato=mp3`;
+      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Preparando ${nombreOut} en Colab...`);
+    }
+<!-- ========== FIN BLOQUE 12A ========== -->
+
+<!-- ========== INICIO BLOQUE 12B ========== -->
     async function descargarAudioOfflineTranspuesto() {
       if (!audioBufferOffline) return alert("Primero analiza una canción en Modo Sin Internet.");
       const btn = document.getElementById("btnDescargarOffline");
@@ -1775,67 +1820,116 @@
       }
 
       if (!pistasFiltradas.length) return alert("No quedan pistas disponibles para esta combinación.");
-      const fmt = obtenerFormatoSeleccionado();
+      const signo = semitonosActuales > 0 ? "+" : "";
+      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
+      const nombreOut = `${nombreActual}_${sufijo}${sufTono}.mp3`;
 
       if (esModoOnnx) {
         const estado = document.getElementById("estado");
-        estado.innerText = `⏳ Exportando ${sufijo}.${fmt} en tu navegador...`;
+        estado.innerText = `⏳ Exportando ${nombreOut} en tu navegador...`;
         await new Promise(r => setTimeout(r, 40));
         const mix = aplicarPitchABuffer(mezclarBuffersOnnx(pistasFiltradas), semitonosActuales);
-        const blob = fmt === "mp3" ? exportarBufferAMp3(mix) : exportarBufferAWav(mix);
-        dispararDescargaBlob(blob, `${nombreActual}_${sufijo}.${fmt}`);
-        estado.innerText = `✅ ¡Listo: ${nombreActual}_${sufijo}.${fmt}!`;
+        dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
+        estado.innerText = `✅ ¡Listo: ${nombreOut}!`;
         return;
       }
 
-      window.open(`${urlActual}/descargar_mezcla/${jobActual}?pistas=${pistasFiltradas.join(",")}&tono=${semitonosActuales}&formato=${fmt}&sufijo=${sufijo}`, "_blank");
-    }
-
-    async function descargarPistasSeparadas() {
-      const sel = obtenerSeleccionadas();
-      if (!sel.length) return alert("Marca al menos una pista.");
-      const fmt = obtenerFormatoSeleccionado();
-
-      if (esModoOnnx) {
-        const estado = document.getElementById("estado");
-        estado.innerText = `⏳ Empaquetando ${sel.length} pistas en .ZIP...`;
-        await new Promise(r => setTimeout(r, 40));
-        const zip = new JSZip();
-        for (const id of sel) {
-          const info = CATALOGO_4_PISTAS.find(p => p.id === id);
-          const etq = info ? info.etiqueta : id;
-          const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
-          const blob = fmt === "mp3" ? exportarBufferAMp3(proc) : exportarBufferAWav(proc);
-          zip.file(`${nombreActual}_${etq}.${fmt}`, blob);
-        }
-        const zipBlob = await zip.generateAsync({ type: "blob" });
-        dispararDescargaBlob(zipBlob, `${nombreActual}_Stems.zip`);
-        estado.innerText = `✅ ¡Carpeta .ZIP descargada!`;
-        return;
-      }
-
-      window.open(`${urlActual}/descargar_seleccion/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=${fmt}`, "_blank");
+      const urlPeticion = `${urlActual}/descargar_mezcla/${jobActual}?pistas=${pistasFiltradas.join(",")}&tono=${semitonosActuales}&formato=mp3&sufijo=${sufijo}`;
+      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Mezclando desde WAV maestros en Colab (${nombreOut})...`);
     }
 
     async function descargarPistaCombinada() {
       const sel = obtenerSeleccionadas();
-      if (!sel.length) return alert("Marca al menos una pista.");
-      const fmt = obtenerFormatoSeleccionado();
+      if (sel.length < 2) return alert("Marca al menos 2 pistas para crear una mezcla (para 1 pista usa el botón ⬇️ MP3 de su fila).");
+      const signo = semitonosActuales > 0 ? "+" : "";
+      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
+      const nombreOut = `${nombreActual}_Mix${sufTono}.mp3`;
 
       if (esModoOnnx) {
         const estado = document.getElementById("estado");
-        estado.innerText = `⏳ Generando mezcla personalizada.${fmt}...`;
+        estado.innerText = `⏳ Generando ${nombreOut}...`;
         await new Promise(r => setTimeout(r, 40));
         const mix = aplicarPitchABuffer(mezclarBuffersOnnx(sel), semitonosActuales);
-        const blob = fmt === "mp3" ? exportarBufferAMp3(mix) : exportarBufferAWav(mix);
-        dispararDescargaBlob(blob, `${nombreActual}_Mix.${fmt}`);
-        estado.innerText = `✅ ¡Mezcla descargada!`;
+        dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
+        estado.innerText = `✅ ¡Mezcla descargada: ${nombreOut}!`;
         return;
       }
 
-      window.open(`${urlActual}/descargar_mezcla/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=${fmt}&sufijo=Mix`, "_blank");
+      const urlPeticion = `${urlActual}/descargar_mezcla/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=mp3&sufijo=Mix`;
+      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Mezclando pistas seleccionadas desde WAV en Colab (${nombreOut})...`);
     }
-<!-- ========== FIN BLOQUE 12 ========== -->
+
+    async function descargarTodasZipMp3() {
+      const disponibles = obtenerPistasDisponibles();
+      if (!disponibles.length) return alert("Primero procesa una canción.");
+      const signo = semitonosActuales > 0 ? "+" : "";
+      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
+      const nombreZip = `${nombreActual}_Todas_MP3${sufTono}.zip`;
+      const estado = document.getElementById("estado");
+
+      if (esModoOnnx || (semitonosActuales === 0 && Object.keys(mp3BlobsEnMemoria).length > 0)) {
+        estado.innerText = `⏳ Empaquetando ${disponibles.length} pistas en .ZIP (MP3)...`;
+        await new Promise(r => setTimeout(r, 30));
+        const zip = new JSZip();
+        const catalogo = esModoOnnx ? CATALOGO_4_PISTAS : CATALOGO_PISTAS;
+        for (const id of disponibles) {
+          const info = catalogo.find(p => p.id === id);
+          const etq = info ? info.etiqueta : id;
+          if (!esModoOnnx && mp3BlobsEnMemoria[id]) {
+            zip.file(`${nombreActual}_${etq}.mp3`, mp3BlobsEnMemoria[id]);
+          } else {
+            const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
+            zip.file(`${nombreActual}_${etq}${sufTono}.mp3`, exportarBufferAMp3(proc));
+          }
+        }
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        dispararDescargaBlob(zipBlob, nombreZip);
+        estado.innerText = `✅ ¡Carpeta .ZIP (MP3) descargada al instante!`;
+        return;
+      }
+
+      const urlPeticion = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=${semitonosActuales}&formato=mp3`;
+      await descargarDesdeColabDirecto(urlPeticion, nombreZip, `⏳ Preparando ${nombreZip} en Colab...`);
+    }
+
+    async function descargarTodasZipWav() {
+      const disponibles = obtenerPistasDisponibles();
+      if (!disponibles.length) return alert("Primero procesa una canción.");
+      const signo = semitonosActuales > 0 ? "+" : "";
+      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
+      const nombreZip = `${nombreActual}_Todas_WAV${sufTono}.zip`;
+      const estado = document.getElementById("estado");
+
+      if (esModoOnnx) {
+        estado.innerText = `⏳ Empaquetando ${disponibles.length} pistas en .ZIP (WAV)...`;
+        await new Promise(r => setTimeout(r, 40));
+        const zip = new JSZip();
+        for (const id of disponibles) {
+          const info = CATALOGO_4_PISTAS.find(p => p.id === id);
+          const etq = info ? info.etiqueta : id;
+          const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
+          zip.file(`${nombreActual}_${etq}${sufTono}.wav`, exportarBufferAWav(proc));
+        }
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        dispararDescargaBlob(zipBlob, nombreZip);
+        estado.innerText = `✅ ¡Carpeta .ZIP (WAV) descargada!`;
+        return;
+      }
+
+      if (semitonosActuales === 0 && zipWavPrecargadoBlob) {
+        dispararDescargaBlob(zipWavPrecargadoBlob, nombreZip);
+        estado.innerText = `✅ ¡Carpeta .ZIP (WAV) descargada al instante desde memoria!`;
+        return;
+      }
+
+      const urlPeticion = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=${semitonosActuales}&formato=wav`;
+      const blobObtenido = await descargarDesdeColabDirecto(urlPeticion, nombreZip, `⏳ Descargando ${nombreZip} desde Colab...`);
+      if (semitonosActuales === 0 && blobObtenido) {
+        zipWavPrecargadoBlob = blobObtenido;
+        actualizarEstadoBotonWav();
+      }
+    }
+<!-- ========== FIN BLOQUE 12B ========== -->
 
 <!-- ========== INICIO BLOQUE 13 ========== -->
     let motorActivoTexto = "Auto-detectando...";
@@ -2381,7 +2475,7 @@
         jobActual = data.job_id;
         urlActual = baseUrl;
 
-        estado.innerText = "🧠 IA separando 6 pistas en alta calidad (320 kbps / WAV)...";
+        estado.innerText = "🧠 IA separando 6 pistas en alta calidad (192 kbps / WAV)...";
         let progresoSimulado = 15;
         actualizarBarraCarga(progresoSimulado);
 
