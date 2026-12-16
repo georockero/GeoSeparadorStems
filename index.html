@@ -252,7 +252,7 @@
       white-space: nowrap;
     }
     .zona-resultados {
-      display: none;
+      display: flex;
       flex-direction: column;
       gap: 16px;
     }
@@ -663,9 +663,9 @@
 </head>
 <!-- ========== FIN BLOQUE 3 ========== -->
 
-<!-- ========== INICIO BLOQUE 4 ========== -->
+<!-- ========== INICIO BLOQUE 4A ========== -->
 <body>
-  <div class="estado-flotante-wrap" id="cajaEstadoFlotante">
+  <div class="estado-flotante-wrap" id="cajaEstadoFlotante" style="display: none;">
     <div id="estado"></div>
     <button class="btn-cerrar-estado" onclick="ocultarEstadoFlotante()" title="Cerrar aviso">✕</button>
   </div>
@@ -673,10 +673,10 @@
   <div class="contenedor-principal">
     <h2>🎧 Separador de Pistas + Pitch Shift & Metrónomo</h2>
 
-    <!-- SECCIÓN 1: CARGA -->
+    <!-- SECCIÓN 1: SEPARADOR DE PISTAS CON IA (ARRIBA) -->
     <div class="seccion-box" id="seccionCarga">
       <div class="titulo-seccion">
-        <span>1. Carga de Canción</span>
+        <span>1. Separador de Pistas con IA</span>
         <span class="badge-modo" id="badgeConexion">🌐 Listo</span>
       </div>
       <div class="bloque-centrado">
@@ -684,7 +684,7 @@
         <input type="file" id="archivoPlaylist" accept=".mp3,.wav,audio/*" multiple style="display: none;" />
 
         <div class="archivo-activo-bar" id="textoArchivoCargado">
-          🎵 Ninguna canción cargada todavía (haz clic o arrastra tus archivos MP3 / WAV en una opción)
+          🎵 Ninguna canción cargada todavía (haz clic o arrastra tu archivo MP3 / WAV en una opción)
         </div>
 
         <div class="grid-dropzones">
@@ -700,10 +700,6 @@
           </div>
         </div>
 
-        <button class="btn-offline" id="btnOffline">
-          📴 Reproductor Sin Internet / Playlist (Selecciona o arrastra 1 o varias canciones)
-        </button>
-
         <div class="fila-progreso-carga" id="cajaProgreso">
           <div class="progreso-carga-box">
             <div class="progreso-carga-barra" id="barraProgreso"></div>
@@ -716,180 +712,196 @@
         </div>
       </div>
     </div>
+<!-- ========== FIN BLOQUE 4A ========== -->
 
-    <!-- METRÓNOMO INDEPENDIENTE (SIEMPRE DISPONIBLE) -->
-    <div class="seccion-box" id="seccionMetronomoIndependiente" style="padding: 10px 18px;">
-      <div class="info-musical-bar" style="margin-bottom: 0;">
+<!-- ========== INICIO BLOQUE 5A ========== -->
+    <!-- SECCIÓN 2: REPRODUCCIÓN, METRÓNOMO Y TONO (EN MEDIO) -->
+    <div class="seccion-box" id="seccionReproduccion">
+      <div class="titulo-seccion">
+        <span>2. Reproductor, Metrónomo y Tono</span>
+        <span class="badge-modo" id="badgeModoActivo">Listo para ensayar</span>
+      </div>
+
+      <div style="max-width: 820px; margin: 0 auto 10px auto;">
+        <button class="btn-offline" id="btnOffline">
+          📴 Cargar Canción o Playlist Sin Internet (Selecciona o arrastra 1 o varias canciones)
+        </button>
+      </div>
+
+      <div class="barra-playlist-box" id="barraPlaylist">
+        <span style="font-size:12px; font-weight:700; color:#38bdf8;">📀 Playlist:</span>
+        <button class="btn-playlist" onclick="cancionAnterior()" title="Canción anterior (tecla P)">⏮️ Anterior</button>
+        <select id="selectPlaylist" class="select-playlist" onchange="cargarCancionDePlaylist(Number(this.value), modoReproduccion === 'mix')"></select>
+        <button class="btn-playlist" onclick="cancionSiguiente()" title="Siguiente canción (tecla N)">⏭️ Siguiente</button>
+        <button class="btn-playlist" style="background:#15803d;" onclick="agregarMasCancionesPlaylist()" title="Agregar más canciones a esta lista">➕ Agregar más</button>
+      </div>
+
+      <div class="info-musical-bar">
         <div class="chip-musical">⏱️ Tempo Base: <span id="valorBpm">-- BPM</span></div>
         <div class="chip-musical">📈 BPM en vivo: <span id="valorBpmVivo">120 BPM</span></div>
-        <div class="chip-musical" title="Escribe el BPM para practicar solo con metrónomo">
-          🎛️ BPM Manual:
-          <input type="number" id="inputBpmMetro" class="input-bpm-metro" min="40" max="240" value="120" onchange="cambiarBpmManualMetro(this.value)" oninput="cambiarBpmManualMetro(this.value)" />
-        </div>
         <button class="btn-metronomo" id="btnMetronomo" onclick="alternarMetronomo()">
           <span class="led-metro" id="ledMetro"></span>
           <span id="textoMetro">🥁 Metrónomo: OFF</span>
         </button>
+        <div class="chip-musical" title="Escribe el BPM para practicar solo con metrónomo">
+          🎛️ BPM Manual:
+          <input type="number" id="inputBpmMetro" class="input-bpm-metro" min="40" max="240" value="120" onchange="cambiarBpmManualMetro(this.value)" oninput="cambiarBpmManualMetro(this.value)" />
+        </div>
         <div class="vol-inline-box" title="Doble clic para restaurar a 100%">
           <span>🔊 Vol. Metro:</span>
           <input type="range" id="sliderVolMetro" min="0" max="150" value="100" oninput="actualizarVolumenMetro(this.value)" ondblclick="resetearVolumenMetro()" />
           <span id="textoVolMetro">100%</span>
         </div>
       </div>
-    </div>
 
-    <!-- ZONA DE RESULTADOS -->
-    <div class="zona-resultados" id="panelDescargas">
-
-      <!-- SECCIÓN 2: REPRODUCCIÓN -->
-      <div class="seccion-box" id="seccionReproduccion">
-        <div class="titulo-seccion">
-          <span>2. Reproducción, Bucle y Tono</span>
-          <span class="badge-modo" id="badgeModoActivo">Modo IA</span>
+      <div class="acciones-rapidas" id="barraAccionesRapidas">
+        <div style="display: flex; gap: 15px;">
+          <span class="link-accion" onclick="marcarTodas(true)">Marcar todas</span>
+          <span class="link-accion" onclick="marcarTodas(false)">Desmarcar todas</span>
         </div>
+        <span style="color: #94a3b8;">💡 Doble clic en cualquier volumen para volver a 100%</span>
+      </div>
 
-        <div class="barra-playlist-box" id="barraPlaylist">
-          <span style="font-size:12px; font-weight:700; color:#38bdf8;">📀 Playlist:</span>
-          <button class="btn-playlist" onclick="cancionAnterior()" title="Canción anterior (tecla P)">⏮️ Anterior</button>
-          <select id="selectPlaylist" class="select-playlist" onchange="cargarCancionDePlaylist(Number(this.value), modoReproduccion === 'mix')"></select>
-          <button class="btn-playlist" onclick="cancionSiguiente()" title="Siguiente canción (tecla N)">⏭️ Siguiente</button>
-          <button class="btn-playlist" style="background:#15803d;" onclick="agregarMasCancionesPlaylist()" title="Agregar más canciones a esta lista">➕ Agregar más</button>
+      <div class="barra-cursor-box">
+        <div class="tiempo-info">
+          <span id="labelModoReproduccion">Detenido</span>
+          <span><span id="tiempoActual">00:00</span> / <span id="tiempoTotal">00:00</span></span>
         </div>
+        <input type="range" id="cursorTiempo" class="cursor-tiempo" min="0" max="100" step="0.1" value="0" />
+      </div>
 
-        <div class="acciones-rapidas" id="barraAccionesRapidas">
-          <div style="display: flex; gap: 15px;">
-            <span class="link-accion" onclick="marcarTodas(true)">Marcar todas</span>
-            <span class="link-accion" onclick="marcarTodas(false)">Desmarcar todas</span>
+      <div class="lista-pistas" id="contenedorListaPistas"></div>
+<!-- ========== FIN BLOQUE 5A ========== -->
+
+<!-- ========== INICIO BLOQUE 5B ========== -->
+      <!-- Reproductor principal arriba y centrado -->
+      <div class="zona-reproductor-centrado">
+        <div class="sub-bloque">
+          <div class="fila-controles-mix">
+            <button id="btnToggleMix" class="btn-toggle-mix btn-play-azul" onclick="alternarPlayPausaMix()" title="Reproducir / Pausar (tecla Espacio)">
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span>Reproducir mezcla (mix)</span>
+            </button>
+            <button id="btnStopMix" class="btn-stop-mix" onclick="detenerTodo()" title="Detener y volver al inicio (tecla Esc)">
+              <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+              <span>Detener</span>
+            </button>
           </div>
-          <span style="color: #94a3b8;">💡 Doble clic en cualquier volumen para volver a 100%</span>
-        </div>
-
-        <div class="barra-cursor-box">
-          <div class="tiempo-info">
-            <span id="labelModoReproduccion">Detenido</span>
-            <span><span id="tiempoActual">00:00</span> / <span id="tiempoTotal">00:00</span></span>
+          <div class="fila-tono-inferior" title="Doble clic para restaurar a 100%">
+            <span style="font-size: 12px; font-weight: 600; color: #cbd5e1;">🎛️ Volumen Master:</span>
+            <input type="range" id="sliderVolMaster" min="0" max="150" value="100" style="width: 140px; accent-color: #4ade80; cursor: pointer;" oninput="actualizarVolumenMaster(this.value)" ondblclick="resetearVolumenMaster()" />
+            <span id="textoVolMaster" style="font-size: 12px; font-weight: 700; color: #4ade80; min-width: 38px;">100%</span>
           </div>
-          <input type="range" id="cursorTiempo" class="cursor-tiempo" min="0" max="100" step="0.1" value="0" />
-        </div>
-
-        <div class="lista-pistas" id="contenedorListaPistas"></div>
-<!-- ========== FIN BLOQUE 4 ========== -->
-
-<!-- ========== INICIO BLOQUE 5 ========== -->
-        <!-- Reproductor principal arriba y centrado -->
-        <div class="zona-reproductor-centrado">
-          <div class="sub-bloque">
-            <div class="fila-controles-mix">
-              <button id="btnToggleMix" class="btn-toggle-mix btn-play-azul" onclick="alternarPlayPausaMix()" title="Reproducir / Pausar (tecla Espacio)">
-                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                <span>Reproducir mezcla (mix)</span>
-              </button>
-              <button id="btnStopMix" class="btn-stop-mix" onclick="detenerTodo()" title="Detener y volver al inicio (tecla Esc)">
-                <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
-                <span>Detener</span>
-              </button>
-            </div>
-            <div class="fila-tono-inferior" title="Doble clic para restaurar a 100%">
-              <span style="font-size: 12px; font-weight: 600; color: #cbd5e1;">🎛️ Volumen Master:</span>
-              <input type="range" id="sliderVolMaster" min="0" max="150" value="100" style="width: 140px; accent-color: #4ade80; cursor: pointer;" oninput="actualizarVolumenMaster(this.value)" ondblclick="resetearVolumenMaster()" />
-              <span id="textoVolMaster" style="font-size: 12px; font-weight: 700; color: #4ade80; min-width: 38px;">100%</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Fila inferior de 3 columnas: 1. Tono | 2. Bucle A-B | 3. Velocidad -->
-        <div class="zona-tres-columnas">
-          <!-- Columna 1: Alterar Tono -->
-          <div class="sub-bloque">
-            <div class="fila-tono-superior">
-              <span style="font-size: 13px; font-weight: 600;">🎚️ Alterar Tono:</span>
-              <div class="controles-tono">
-                <button class="btn-tono" onclick="cambiarTono(-1)" title="Bajar 1 semitono">-</button>
-                <div class="valor-tono" id="textoSemitonos">0 st</div>
-                <button class="btn-tono" onclick="cambiarTono(1)" title="Subir 1 semitono">+</button>
-                <button class="btn-reset-tono" onclick="reiniciarTono()">Reset</button>
-              </div>
-            </div>
-            <div class="fila-tono-inferior">
-              <div class="chip-musical">🎹 Tonalidad: <span id="valorTonalidadActual">--</span></div>
-            </div>
-          </div>
-
-          <!-- Columna 2: Bucle A-B -->
-          <div class="sub-bloque">
-            <div class="fila-tono-superior">
-              <span style="font-size: 13px; font-weight: 600;">🔁 Bucle A-B:</span>
-              <button class="btn-bucle" onclick="marcarPuntoA()" title="Marcar inicio (tecla A)">[A] Inicio</button>
-              <button class="btn-bucle" onclick="marcarPuntoB()" title="Marcar fin (tecla B)">[B] Fin</button>
-              <button class="btn-reset-tono" onclick="limpiarBucleAB()" title="Borrar puntos A y B">✕</button>
-            </div>
-            <div class="fila-tono-inferior">
-              <span class="rango-bucle-lbl" id="textoRangoBucle">--:-- → --:--</span>
-              <button class="btn-bucle" id="btnToggleBucle" onclick="alternarBucleAB()" title="Activar/Desactivar bucle (tecla L)">Bucle: OFF</button>
-            </div>
-          </div>
-
-          <!-- Columna 3: Velocidad (Tempo) -->
-          <div class="sub-bloque">
-            <div class="fila-tono-superior">
-              <span style="font-size: 13px; font-weight: 600;">🐢 Velocidad:</span>
-              <div class="controles-tono">
-                <button class="btn-tono" onclick="cambiarVelocidad(-10)" title="Bajar velocidad 10%">-</button>
-                <div class="valor-tono" id="textoVelocidad">100%</div>
-                <button class="btn-tono" onclick="cambiarVelocidad(10)" title="Subir velocidad 10%">+</button>
-                <button class="btn-reset-tono" onclick="reiniciarVelocidad()">Reset</button>
-              </div>
-            </div>
-            <div class="fila-tono-inferior">
-              <span style="font-size: 11px; color: #94a3b8;">Rango: 50% a 100% (Mantiene el tono)</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="leyenda-atajos-pc">
-          ⌨️ Atajos teclado: <kbd>Espacio</kbd> Play / Pausa · <kbd>Esc</kbd> Detener · <kbd>←</kbd> / <kbd>→</kbd> ±5 s · <kbd>A</kbd> Inicio bucle · <kbd>B</kbd> Fin bucle · <kbd>L</kbd> Bucle ON/OFF · <kbd>N</kbd> / <kbd>P</kbd> Siguiente / Anterior
         </div>
       </div>
 
-      <!-- SECCIÓN 3: DESCARGAS -->
-      <div class="seccion-box" id="seccionDescargas">
-        <div class="titulo-seccion">3. Descargas</div>
-        <div class="bloque-centrado" id="contenedorBotonesDescargaOnline">
-          <button class="btn-dl btn-karaoke" onclick="descargarPresetMezcla('sin_voz')">
+      <!-- Fila inferior de 3 columnas: 1. Tono | 2. Bucle A-B | 3. Velocidad -->
+      <div class="zona-tres-columnas">
+        <!-- Columna 1: Alterar Tono -->
+        <div class="sub-bloque">
+          <div class="fila-tono-superior">
+            <span style="font-size: 13px; font-weight: 600;">🎚️ Alterar Tono:</span>
+            <div class="controles-tono">
+              <button class="btn-tono" onclick="cambiarTono(-1)" title="Bajar 1 semitono">-</button>
+              <div class="valor-tono" id="textoSemitonos">0 st</div>
+              <button class="btn-tono" onclick="cambiarTono(1)" title="Subir 1 semitono">+</button>
+              <button class="btn-reset-tono" onclick="reiniciarTono()">Reset</button>
+            </div>
+          </div>
+          <div class="fila-tono-inferior">
+            <div class="chip-musical">🎹 Tonalidad: <span id="valorTonalidadActual">--</span></div>
+          </div>
+        </div>
+
+        <!-- Columna 2: Bucle A-B -->
+        <div class="sub-bloque">
+          <div class="fila-tono-superior">
+            <span style="font-size: 13px; font-weight: 600;">🔁 Bucle A-B:</span>
+            <button class="btn-bucle" onclick="marcarPuntoA()" title="Marcar inicio (tecla A)">[A] Inicio</button>
+            <button class="btn-bucle" onclick="marcarPuntoB()" title="Marcar fin (tecla B)">[B] Fin</button>
+            <button class="btn-reset-tono" onclick="limpiarBucleAB()" title="Borrar puntos A y B">✕</button>
+          </div>
+          <div class="fila-tono-inferior">
+            <span class="rango-bucle-lbl" id="textoRangoBucle">--:-- → --:--</span>
+            <button class="btn-bucle" id="btnToggleBucle" onclick="alternarBucleAB()" title="Activar/Desactivar bucle (tecla L)">Bucle: OFF</button>
+          </div>
+        </div>
+
+        <!-- Columna 3: Velocidad (Tempo) -->
+        <div class="sub-bloque">
+          <div class="fila-tono-superior">
+            <span style="font-size: 13px; font-weight: 600;">🐢 Velocidad:</span>
+            <div class="controles-tono">
+              <button class="btn-tono" onclick="cambiarVelocidad(-10)" title="Bajar velocidad 10%">-</button>
+              <div class="valor-tono" id="textoVelocidad">100%</div>
+              <button class="btn-tono" onclick="cambiarVelocidad(10)" title="Subir velocidad 10%">+</button>
+              <button class="btn-reset-tono" onclick="reiniciarVelocidad()">Reset</button>
+            </div>
+          </div>
+          <div class="fila-tono-inferior">
+            <span style="font-size: 11px; color: #94a3b8;">Rango: 50% a 100% (Mantiene el tono)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="leyenda-atajos-pc">
+        ⌨️ Atajos teclado: <kbd>Espacio</kbd> Play / Pausa · <kbd>Esc</kbd> Detener · <kbd>↑</kbd> / <kbd>↓</kbd> Cambiar sección · <kbd>←</kbd> / <kbd>→</kbd> ±5 s · <kbd>A</kbd> / <kbd>B</kbd> / <kbd>L</kbd> Bucle · <kbd>N</kbd> / <kbd>P</kbd> Siguiente / Anterior
+      </div>
+    </div>
+
+    <!-- SECCIÓN 3: DESCARGAS (ABAJO) -->
+    <div class="seccion-box" id="seccionDescargas">
+      <div class="titulo-seccion">
+        <span>3. Descargas</span>
+        <span class="badge-modo">MP3 / WAV</span>
+      </div>
+      <div class="bloque-centrado" id="contenedorBotonesDescargaOnline">
+        <div id="wrap_btnDlKaraoke" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-karaoke" id="btnDlKaraoke" onclick="descargarPresetMezcla('sin_voz')" disabled>
             🎤 Descargar Karaoke (Sin Voz - MP3)
           </button>
+        </div>
 
-          <button class="btn-dl btn-bt-guit" id="btnBtSinGuitarra" onclick="descargarPresetMezcla('sin_guitarra')">
-            🎸 Descargar Backing Track (Sin Guitarra - MP3)
-          </button>
-
-          <button class="btn-dl btn-bt-guit-voz" id="btnBtSinGuitarraVoz" onclick="descargarPresetMezcla('sin_guitarra_voz')">
-            🎶 Descargar Backing Track (Sin Guitarra y Voz - MP3)
-          </button>
-
-          <button class="btn-dl btn-mix-dl" onclick="descargarPistaCombinada()">
-            🎛️ Descargar mix de pistas seleccionadas (MP3)
-          </button>
-
-          <button class="btn-dl btn-zip" onclick="descargarTodasZipMp3()">
-            📦 Descargar todas las pistas en .ZIP (MP3)
-          </button>
-
-          <button class="btn-dl btn-offline-dl" id="btnZipWavEstudio" onclick="descargarTodasZipWav()">
-            🎼 Descargar todas las pistas en .ZIP (WAV)
+        <div id="wrap_btnBtSinGuitarra" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-bt-guit" id="btnBtSinGuitarra" onclick="descargarPresetMezcla('sin_guitarra')" disabled>
+            🎸 Descargar Backing Track (Sin Guitarra / Otros - MP3)
           </button>
         </div>
 
-        <div class="bloque-centrado" id="contenedorBotonesDescargaOffline" style="display: none;">
-          <button class="btn-dl btn-offline-dl" id="btnDescargarOffline" onclick="descargarAudioOfflineTranspuesto()">
-            ⬇️ Descargar canción con tono alterado (Sin Internet - WAV)
+        <div id="wrap_btnBtSinGuitarraVoz" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-bt-guit-voz" id="btnBtSinGuitarraVoz" onclick="descargarPresetMezcla('sin_guitarra_voz')" disabled>
+            🎶 Descargar Backing Track (Sin Guitarra / Otros y Sin Voz - MP3)
+          </button>
+        </div>
+
+        <div id="wrap_btnDlMixSel" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-mix-dl" id="btnDlMixSel" onclick="descargarPistaCombinada()" disabled>
+            🎛️ Descargar mix de pistas seleccionadas (MP3)
+          </button>
+        </div>
+
+        <div id="wrap_btnDlZipMp3" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-zip" id="btnDlZipMp3" onclick="descargarTodasZipMp3()" disabled>
+            📦 Descargar todas las pistas en .ZIP (MP3)
+          </button>
+        </div>
+
+        <div id="wrap_btnZipWavEstudio" title="Primero separa una canción en 4 o 6 pistas para activar esta descarga">
+          <button class="btn-dl btn-offline-dl" id="btnZipWavEstudio" onclick="descargarTodasZipWav()" disabled>
+            🎼 Descargar todas las pistas originales en .ZIP (WAV)
+          </button>
+        </div>
+
+        <div id="wrap_btnDescargarOffline" title="Primero carga una canción en el Reproductor Sin Internet para activar esta descarga">
+          <button class="btn-dl btn-offline-dl" id="btnDescargarOffline" onclick="descargarAudioOfflineTranspuesto()" disabled>
+            🎚️ Descargar canción con tono modificado (MP3)
           </button>
         </div>
       </div>
-
     </div>
+
   </div>
-<!-- ========== FIN BLOQUE 5 ========== -->
+<!-- ========== FIN BLOQUE 5B ========== -->
 
 <!-- ========== INICIO BLOQUE 6A ========== -->
   <script>
@@ -900,13 +912,33 @@
 
     const elEstadoGlobal = document.getElementById("estado");
     const cajaEstadoFlotante = document.getElementById("cajaEstadoFlotante");
+    let timerAutoOcultarEstado = null;
+
     function ocultarEstadoFlotante() {
+      if (timerAutoOcultarEstado) {
+        clearTimeout(timerAutoOcultarEstado);
+        timerAutoOcultarEstado = null;
+      }
       if (cajaEstadoFlotante) cajaEstadoFlotante.style.display = "none";
     }
+
     if (elEstadoGlobal && cajaEstadoFlotante) {
       const obsEstado = new MutationObserver(() => {
         const txt = elEstadoGlobal.innerText.trim();
-        cajaEstadoFlotante.style.display = txt ? "flex" : "none";
+        if (timerAutoOcultarEstado) {
+          clearTimeout(timerAutoOcultarEstado);
+          timerAutoOcultarEstado = null;
+        }
+        if (!txt) {
+          cajaEstadoFlotante.style.display = "none";
+          return;
+        }
+        cajaEstadoFlotante.style.display = "flex";
+        if (txt.startsWith("✅") || txt.startsWith("🛑")) {
+          timerAutoOcultarEstado = setTimeout(() => {
+            cajaEstadoFlotante.style.display = "none";
+          }, 5000);
+        }
       });
       obsEstado.observe(elEstadoGlobal, { childList: true, characterData: true, subtree: true });
     }
@@ -1475,7 +1507,7 @@
     }
 <!-- ========== FIN BLOQUE 8 ========== -->
 
-<!-- ========== INICIO BLOQUE 9A ========== -->
+<!-- ========== INICIO BLOQUE 9A1 ========== -->
     let buffersPorPista = {};
     let fuentesActivas = {};
     let gainsPorPista = {};
@@ -1494,12 +1526,49 @@
     let puntoBucleB = null;
     let bucleABActivo = false;
 
+    function obtenerClaveStorageCancion() {
+      const base = (nombreActual || "").trim().toLowerCase();
+      return base ? `geostems_ab_${base}` : "";
+    }
+
+    function guardarMarcadoresABPorCancion() {
+      const clave = obtenerClaveStorageCancion();
+      if (!clave) return;
+      try {
+        if (puntoBucleA === null && puntoBucleB === null) {
+          localStorage.removeItem(clave);
+        } else {
+          localStorage.setItem(clave, JSON.stringify({ a: puntoBucleA, b: puntoBucleB }));
+        }
+      } catch (e) {}
+    }
+
+    function cargarMarcadoresABPorCancion() {
+      puntoBucleA = null;
+      puntoBucleB = null;
+      bucleABActivo = false;
+      const clave = obtenerClaveStorageCancion();
+      if (clave) {
+        try {
+          const raw = localStorage.getItem(clave);
+          if (raw) {
+            const datos = JSON.parse(raw);
+            if (typeof datos.a === "number" && datos.a >= 0 && datos.a < duracionTotalPistas) {
+              puntoBucleA = datos.a;
+            }
+            if (typeof datos.b === "number" && datos.b > (puntoBucleA || 0) + 0.5 && datos.b <= duracionTotalPistas) {
+              puntoBucleB = datos.b;
+            }
+          }
+        } catch (e) {}
+      }
+      actualizarUIBucleAB();
+    }
+
     function calcularGananciaEfectivaPista(pistaId) {
       const volBase = (volumenesPistas[pistaId] !== undefined) ? volumenesPistas[pistaId] : 1.0;
       const hayAlgunSolo = Object.values(pistasSolo).some(v => v === true);
-      if (hayAlgunSolo) {
-        return pistasSolo[pistaId] ? volBase : 0;
-      }
+      if (hayAlgunSolo) return pistasSolo[pistaId] ? volBase : 0;
       return pistasMute[pistaId] ? 0 : volBase;
     }
 
@@ -1527,17 +1596,13 @@
 
     function alternarSolo(pistaId) {
       pistasSolo[pistaId] = !pistasSolo[pistaId];
-      if (pistasSolo[pistaId]) {
-        pistasMute[pistaId] = false;
-      }
+      if (pistasSolo[pistaId]) pistasMute[pistaId] = false;
       actualizarGananciasEnVivo();
     }
 
     function alternarMute(pistaId) {
       pistasMute[pistaId] = !pistasMute[pistaId];
-      if (pistasMute[pistaId]) {
-        pistasSolo[pistaId] = false;
-      }
+      if (pistasMute[pistaId]) pistasSolo[pistaId] = false;
       actualizarGananciasEnVivo();
     }
 
@@ -1590,6 +1655,7 @@
         puntoBucleB = null;
         bucleABActivo = false;
       }
+      guardarMarcadoresABPorCancion();
       actualizarUIBucleAB();
     }
 
@@ -1602,6 +1668,7 @@
       }
       puntoBucleB = t;
       bucleABActivo = true;
+      guardarMarcadoresABPorCancion();
       actualizarUIBucleAB();
     }
 
@@ -1613,13 +1680,16 @@
       actualizarUIBucleAB();
     }
 
-    function limpiarBucleAB() {
+    function limpiarBucleAB(borrarStorage = true) {
       puntoBucleA = null;
       puntoBucleB = null;
       bucleABActivo = false;
+      if (borrarStorage) guardarMarcadoresABPorCancion();
       actualizarUIBucleAB();
     }
+<!-- ========== FIN BLOQUE 9A1 ========== -->
 
+<!-- ========== INICIO BLOQUE 9A2 ========== -->
     function dibujarOndaCanvas(canvas, picos, progresoRatio) {
       if (!canvas || !picos || !picos.length) return;
       const dpr = window.devicePixelRatio || 1;
@@ -1723,7 +1793,7 @@
       fuentesActivas = {};
       gainsPorPista = {};
     }
-<!-- ========== FIN BLOQUE 9A ========== -->
+<!-- ========== FIN BLOQUE 9A2 ========== -->
 
 <!-- ========== INICIO BLOQUE 9B ========== -->
     function dispararPistasSincronizadas(listaIds, desdeSegundo) {
@@ -2002,13 +2072,14 @@
       }
 
       bloquearControlesReproduccion(false);
+      cargarMarcadoresABPorCancion();
       actualizarBotonesVisuales();
-      iniciarPrecargaSilenciosaZipWav();
+      setTimeout(() => { iniciarPrecargaSilenciosaZipWav(true); }, 1500);
     }
 
     function construirListaPistas(ondas, modoLocal = false, bufferLocal = null, buffersOnnx = null) {
       detenerTodo();
-      limpiarBucleAB();
+      limpiarBucleAB(false);
       buffersPorPista = {};
       volumenesPistas = {};
       pistasSolo = {};
@@ -2132,6 +2203,7 @@
         cargarAudiosSecuencialmente(colaDescargas);
       } else {
         bloquearControlesReproduccion(false);
+        cargarMarcadoresABPorCancion();
         actualizarBotonesVisuales();
         actualizarEstadoBotonWav();
       }
@@ -2144,6 +2216,56 @@
 <!-- ========== INICIO BLOQUE 10B ========== -->
     let listaPlaylistOffline = [];
     let indicePlaylistActual = 0;
+
+    function actualizarBotonesDescargaPorModo(modo) {
+      const idsPistas = ["btnDlKaraoke", "btnBtSinGuitarra", "btnBtSinGuitarraVoz", "btnDlMixSel", "btnDlZipMp3", "btnZipWavEstudio"];
+      const btnOff = document.getElementById("btnDescargarOffline");
+      const wrapOff = document.getElementById("wrap_btnDescargarOffline");
+      const btnGuit = document.getElementById("btnBtSinGuitarra");
+      const btnGuitVoz = document.getElementById("btnBtSinGuitarraVoz");
+
+      if (btnGuit) {
+        btnGuit.innerText = (modo === "6pistas")
+          ? "🎸 Descargar Backing Track (Sin Guitarra - MP3)"
+          : "🎸 Descargar Backing Track (Sin Guitarra / Otros - MP3)";
+      }
+      if (btnGuitVoz) {
+        btnGuitVoz.innerText = (modo === "6pistas")
+          ? "🎶 Descargar Backing Track (Sin Guitarra y Sin Voz - MP3)"
+          : "🎶 Descargar Backing Track (Sin Guitarra / Otros y Sin Voz - MP3)";
+      }
+
+      if (modo === "offline") {
+        idsPistas.forEach(id => {
+          const b = document.getElementById(id);
+          const w = document.getElementById(`wrap_${id}`);
+          if (b) b.disabled = true;
+          if (w) w.title = "Primero separa la canción en 4 o 6 pistas en la Sección 1 para descargar stems";
+        });
+        if (btnOff) btnOff.disabled = false;
+        if (wrapOff) wrapOff.title = "Descarga la canción actual en MP3 aplicando los semitonos seleccionados";
+      } else if (modo === "4pistas" || modo === "6pistas") {
+        idsPistas.forEach(id => {
+          const b = document.getElementById(id);
+          const w = document.getElementById(`wrap_${id}`);
+          if (b) b.disabled = false;
+          if (w) w.title = (id === "btnZipWavEstudio")
+            ? "Descarga los archivos WAV maestros originales (0 st) en .ZIP"
+            : "Genera y descarga este MP3 sin internet con el tono actual";
+        });
+        if (btnOff) btnOff.disabled = true;
+        if (wrapOff) wrapOff.title = "Disponible solo cuando cargas una canción completa en el Reproductor Sin Internet";
+      } else {
+        idsPistas.forEach(id => {
+          const b = document.getElementById(id);
+          const w = document.getElementById(`wrap_${id}`);
+          if (b) b.disabled = true;
+          if (w) w.title = "Primero separa una canción en 4 o 6 pistas para activar esta descarga";
+        });
+        if (btnOff) btnOff.disabled = true;
+        if (wrapOff) wrapOff.title = "Primero carga una canción en el Reproductor Sin Internet para activar esta descarga";
+      }
+    }
 
     function actualizarSelectorPlaylistUI() {
       const barra = document.getElementById("barraPlaylist");
@@ -2206,7 +2328,6 @@
       indicePlaylistActual = indice;
 
       const estado = document.getElementById("estado");
-      const panel = document.getElementById("panelDescargas");
       const archivo = listaPlaylistOffline[indice];
 
       detenerTodo();
@@ -2248,8 +2369,7 @@
           ? `📀 Playlist Offline (${indice + 1}/${listaPlaylistOffline.length})`
           : "📴 Reproductor Sin Internet";
         document.getElementById("barraAccionesRapidas").style.display = "none";
-        document.getElementById("contenedorBotonesDescargaOnline").style.display = "none";
-        document.getElementById("contenedorBotonesDescargaOffline").style.display = "block";
+        actualizarBotonesDescargaPorModo("offline");
 
         construirListaPistas({ local_full: { vacia: false, barras: resultado.barras } }, true, audioBufferOffline);
         actualizarSelectorPlaylistUI();
@@ -2257,7 +2377,6 @@
         detenerCronometroCarga();
         actualizarBarraCarga(100);
         estado.innerText = `✅ ¡Listo! "${nombreActual}" cargada (${indice + 1}/${listaPlaylistOffline.length}):`;
-        panel.style.display = "flex";
 
         if (autoPlay) {
           reproducirMix();
@@ -2435,7 +2554,7 @@
         return blob;
       } catch (err) {
         if (!silencioso) {
-          estado.innerText = "❌ Se perdió la conexión con Colab. Aún puedes tocar en vivo y descargar los MP3 individuales o el .ZIP MP3 en 0 st desde memoria.";
+          estado.innerText = "❌ No se pudo descargar el respaldo WAV desde Colab.";
         }
         return null;
       }
@@ -2444,34 +2563,41 @@
     function actualizarEstadoBotonWav() {
       const btnWav = document.getElementById("btnZipWavEstudio");
       if (!btnWav) return;
-      if (esModoOnnx || semitonosActuales !== 0 || zipWavPrecargadoBlob) {
-        btnWav.disabled = false;
-        btnWav.innerText = "🎼 Descargar todas las pistas en .ZIP (WAV)";
-      } else if (precargandoZipWav) {
+      if (precargandoZipWav) {
         btnWav.disabled = true;
-        btnWav.innerText = "⏳ Precargando todas las pistas en .ZIP (WAV)...";
+        btnWav.innerText = "⏳ Descargando respaldo automático de WAV originales (.ZIP)...";
       } else {
-        btnWav.disabled = false;
-        btnWav.innerText = "🎼 Descargar todas las pistas en .ZIP (WAV)";
+        btnWav.innerText = "🎼 Descargar todas las pistas originales en .ZIP (WAV)";
       }
     }
 
-    async function iniciarPrecargaSilenciosaZipWav() {
+    async function iniciarPrecargaSilenciosaZipWav(autoDescargar = false) {
       if (esModoOnnx || esModoOffline) return;
       const disponibles = obtenerPistasDisponibles();
       if (!disponibles.length || zipWavPrecargadoBlob || precargandoZipWav) return;
 
+      const estado = document.getElementById("estado");
+      const nombreZip = `${nombreActual}_Todas_WAV.zip`;
       precargandoZipWav = true;
       actualizarEstadoBotonWav();
+      if (autoDescargar) {
+        estado.innerText = `📦 Descargando respaldo automático de WAV originales (${nombreZip})...`;
+      }
       try {
         const urlZip = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=0&formato=wav`;
         const resp = await fetch(urlZip, { headers: { "Bypass-Tunnel-Reminder": "true" } });
         if (resp.ok && !(resp.headers.get("content-type") || "").includes("application/json")) {
           zipWavPrecargadoBlob = await resp.blob();
+          if (autoDescargar) {
+            dispararDescargaBlob(zipWavPrecargadoBlob, nombreZip);
+            estado.innerText = `✅ ¡Respaldo WAV original descargado: ${nombreZip}!`;
+          }
         }
       } catch (e) {}
       precargandoZipWav = false;
       actualizarEstadoBotonWav();
+      const bWav = document.getElementById("btnZipWavEstudio");
+      if (bWav) bWav.disabled = false;
     }
 
     async function descargarPistaIndividualUnificada(pistaId, etiqueta) {
@@ -2480,52 +2606,42 @@
       const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
       const nombreOut = `${nombreActual}_${etiqueta}${sufTono}.mp3`;
 
-      if (esModoOnnx) {
-        const buf = buffersPorPista[pistaId];
-        if (!buf) return;
-        estado.innerText = `⏳ Generando ${nombreOut}...`;
-        await new Promise(r => setTimeout(r, 40));
-        const proc = aplicarPitchABuffer(buf, semitonosActuales);
-        dispararDescargaBlob(exportarBufferAMp3(proc), nombreOut);
-        estado.innerText = `✅ ¡Descargado: ${nombreOut}!`;
-        return;
-      }
-
-      if (semitonosActuales === 0 && mp3BlobsEnMemoria[pistaId]) {
+      if (!esModoOnnx && semitonosActuales === 0 && mp3BlobsEnMemoria[pistaId]) {
         dispararDescargaBlob(mp3BlobsEnMemoria[pistaId], nombreOut);
-        estado.innerText = `✅ ¡Descargado al instante desde memoria: ${nombreOut}!`;
+        estado.innerText = `✅ ¡Descargado al instante sin internet: ${nombreOut}!`;
         return;
       }
 
-      const urlPeticion = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(`${nombreActual}_${etiqueta}.mp3`)}?tono=${semitonosActuales}&formato=mp3`;
-      const blobColab = await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Preparando ${nombreOut} en Colab...`, true);
-
-      if (!blobColab && buffersPorPista[pistaId]) {
-        estado.innerText = `⚡ Colab desconectado. Generando ${nombreOut} desde memoria local...`;
-        await new Promise(r => setTimeout(r, 40));
-        const proc = aplicarPitchABuffer(buffersPorPista[pistaId], semitonosActuales);
-        dispararDescargaBlob(exportarBufferAMp3(proc), nombreOut);
-        estado.innerText = `✅ ¡Descargado desde memoria local: ${nombreOut}!`;
-      } else if (!blobColab) {
-        estado.innerText = "❌ Se perdió la conexión con Colab y esta pista no está disponible en memoria.";
-      }
+      const buf = buffersPorPista[pistaId];
+      if (!buf) return;
+      estado.innerText = `⏳ Generando ${nombreOut} sin internet...`;
+      await new Promise(r => setTimeout(r, 40));
+      await asegurarLibreriasWeb();
+      const proc = aplicarPitchABuffer(buf, semitonosActuales);
+      dispararDescargaBlob(exportarBufferAMp3(proc), nombreOut);
+      estado.innerText = `✅ ¡Descargado sin internet: ${nombreOut}!`;
     }
 <!-- ========== FIN BLOQUE 12A ========== -->
 
 <!-- ========== INICIO BLOQUE 12B ========== -->
     async function descargarAudioOfflineTranspuesto() {
-      if (!audioBufferOffline) return alert("Primero analiza una canción en Modo Sin Internet.");
+      if (!audioBufferOffline) return alert("Primero carga una canción en el reproductor.");
       const btn = document.getElementById("btnDescargarOffline");
+      const estado = document.getElementById("estado");
       const textoOrig = btn.innerText;
       btn.disabled = true;
-      btn.innerText = "⏳ Procesando tono offline...";
+      btn.innerText = "⏳ Generando MP3 con tono modificado...";
+      estado.innerText = "⏳ Procesando canción con tono modificado en MP3...";
       await new Promise(r => setTimeout(r, 50));
       try {
+        await asegurarLibreriasWeb();
         const outBuf = aplicarPitchABuffer(audioBufferOffline, semitonosActuales);
-        const wavBlob = exportarBufferAWav(outBuf);
+        const mp3Blob = exportarBufferAMp3(outBuf);
         const signo = semitonosActuales > 0 ? "+" : "";
         const sufijo = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "_Original";
-        dispararDescargaBlob(wavBlob, `${nombreActual}${sufijo}.wav`);
+        const nombreOut = `${nombreActual}${sufijo}.mp3`;
+        dispararDescargaBlob(mp3Blob, nombreOut);
+        estado.innerText = `✅ ¡Descargado: ${nombreOut}!`;
       } finally {
         btn.disabled = false;
         btn.innerText = textoOrig;
@@ -2550,8 +2666,10 @@
 
     async function descargarPresetMezcla(tipo) {
       const disponibles = obtenerPistasDisponibles();
-      if (!disponibles.length) return alert("Primero procesa una canción.");
+      if (!disponibles.length) return alert("Primero separa una canción en pistas.");
 
+      const pistaExcluidaArmonico = esModoOnnx ? "other" : "guitar";
+      const etqExcluida = esModoOnnx ? "Otros" : "Guitarra";
       let pistasFiltradas = [];
       let sufijo = "Mix";
 
@@ -2559,30 +2677,25 @@
         pistasFiltradas = disponibles.filter(p => p !== "vocals");
         sufijo = "Karaoke_Sin_Voz";
       } else if (tipo === "sin_guitarra") {
-        pistasFiltradas = disponibles.filter(p => p !== "guitar");
-        sufijo = "BackingTrack_Sin_Guitarra";
+        pistasFiltradas = disponibles.filter(p => p !== pistaExcluidaArmonico);
+        sufijo = `BackingTrack_Sin_${etqExcluida}`;
       } else if (tipo === "sin_guitarra_voz") {
-        pistasFiltradas = disponibles.filter(p => p !== "guitar" && p !== "vocals");
-        sufijo = "BackingTrack_Sin_Guitarra_Voz";
+        pistasFiltradas = disponibles.filter(p => p !== pistaExcluidaArmonico && p !== "vocals");
+        sufijo = `BackingTrack_Sin_${etqExcluida}_Voz`;
       }
 
       if (!pistasFiltradas.length) return alert("No quedan pistas disponibles para esta combinación.");
       const signo = semitonosActuales > 0 ? "+" : "";
       const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
       const nombreOut = `${nombreActual}_${sufijo}${sufTono}.mp3`;
+      const estado = document.getElementById("estado");
 
-      if (esModoOnnx) {
-        const estado = document.getElementById("estado");
-        estado.innerText = `⏳ Exportando ${nombreOut} en tu navegador...`;
-        await new Promise(r => setTimeout(r, 50));
-        const mix = aplicarPitchABuffer(mezclarBuffersOnnx(pistasFiltradas), semitonosActuales);
-        dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
-        estado.innerText = `✅ ¡Listo: ${nombreOut}!`;
-        return;
-      }
-
-      const urlPeticion = `${urlActual}/descargar_mezcla/${jobActual}?pistas=${pistasFiltradas.join(",")}&tono=${semitonosActuales}&formato=mp3&sufijo=${sufijo}`;
-      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Mezclando desde WAV maestros en Colab (${nombreOut})...`);
+      estado.innerText = `⏳ Generando ${nombreOut} en tu navegador (sin internet)...`;
+      await new Promise(r => setTimeout(r, 50));
+      await asegurarLibreriasWeb();
+      const mix = aplicarPitchABuffer(mezclarBuffersOnnx(pistasFiltradas), semitonosActuales);
+      dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
+      estado.innerText = `✅ ¡Listo (sin internet): ${nombreOut}!`;
     }
 
     async function descargarPistaCombinada() {
@@ -2591,90 +2704,83 @@
       const signo = semitonosActuales > 0 ? "+" : "";
       const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
       const nombreOut = `${nombreActual}_Mix${sufTono}.mp3`;
+      const estado = document.getElementById("estado");
 
-      if (esModoOnnx) {
-        const estado = document.getElementById("estado");
-        estado.innerText = `⏳ Generando ${nombreOut}...`;
-        await new Promise(r => setTimeout(r, 50));
-        const mix = aplicarPitchABuffer(mezclarBuffersOnnx(sel), semitonosActuales);
-        dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
-        estado.innerText = `✅ ¡Mezcla descargada: ${nombreOut}!`;
-        return;
-      }
-
-      const urlPeticion = `${urlActual}/descargar_mezcla/${jobActual}?pistas=${sel.join(",")}&tono=${semitonosActuales}&formato=mp3&sufijo=Mix`;
-      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Mezclando pistas seleccionadas desde WAV en Colab (${nombreOut})...`);
+      estado.innerText = `⏳ Generando ${nombreOut} en tu navegador (sin internet)...`;
+      await new Promise(r => setTimeout(r, 50));
+      await asegurarLibreriasWeb();
+      const mix = aplicarPitchABuffer(mezclarBuffersOnnx(sel), semitonosActuales);
+      dispararDescargaBlob(exportarBufferAMp3(mix), nombreOut);
+      estado.innerText = `✅ ¡Mezcla descargada (sin internet): ${nombreOut}!`;
     }
 
     async function descargarTodasZipMp3() {
       const disponibles = obtenerPistasDisponibles();
-      if (!disponibles.length) return alert("Primero procesa una canción.");
+      if (!disponibles.length) return alert("Primero separa una canción en pistas.");
       const signo = semitonosActuales > 0 ? "+" : "";
       const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
       const nombreZip = `${nombreActual}_Todas_MP3${sufTono}.zip`;
       const estado = document.getElementById("estado");
 
-      if (esModoOnnx || (semitonosActuales === 0 && Object.keys(mp3BlobsEnMemoria).length > 0)) {
-        const zip = new JSZip();
-        const catalogo = esModoOnnx ? CATALOGO_4_PISTAS : CATALOGO_PISTAS;
-        for (let idx = 0; idx < disponibles.length; idx++) {
-          const id = disponibles[idx];
-          const info = catalogo.find(p => p.id === id);
-          const etq = info ? info.etiqueta : id;
-          estado.innerText = `⏳ Empaquetando pista ${idx + 1}/${disponibles.length} en .ZIP (MP3)...`;
-          await new Promise(r => setTimeout(r, 60));
-          if (!esModoOnnx && mp3BlobsEnMemoria[id]) {
-            zip.file(`${nombreActual}_${etq}.mp3`, mp3BlobsEnMemoria[id]);
-          } else {
-            const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
-            zip.file(`${nombreActual}_${etq}${sufTono}.mp3`, exportarBufferAMp3(proc));
-          }
-        }
-        estado.innerText = `⏳ Generando archivo ${nombreZip}...`;
+      await asegurarLibreriasWeb();
+      const zip = new JSZip();
+      const catalogo = esModoOnnx ? CATALOGO_4_PISTAS : CATALOGO_PISTAS;
+      for (let idx = 0; idx < disponibles.length; idx++) {
+        const id = disponibles[idx];
+        const info = catalogo.find(p => p.id === id);
+        const etq = info ? info.etiqueta : id;
+        estado.innerText = `⏳ Empaquetando pista ${idx + 1}/${disponibles.length} en .ZIP (MP3)...`;
         await new Promise(r => setTimeout(r, 50));
-        const zipBlob = await zip.generateAsync({ type: "blob" });
-        dispararDescargaBlob(zipBlob, nombreZip);
-        estado.innerText = `✅ ¡Carpeta .ZIP (MP3) descargada!`;
-        return;
+        if (!esModoOnnx && semitonosActuales === 0 && mp3BlobsEnMemoria[id]) {
+          zip.file(`${nombreActual}_${etq}.mp3`, mp3BlobsEnMemoria[id]);
+        } else {
+          const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
+          zip.file(`${nombreActual}_${etq}${sufTono}.mp3`, exportarBufferAMp3(proc));
+        }
       }
-
-      const urlPeticion = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=${semitonosActuales}&formato=mp3`;
-      await descargarDesdeColabDirecto(urlPeticion, nombreZip, `⏳ Preparando ${nombreZip} en Colab...`);
+      estado.innerText = `⏳ Generando archivo ${nombreZip}...`;
+      await new Promise(r => setTimeout(r, 50));
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      dispararDescargaBlob(zipBlob, nombreZip);
+      estado.innerText = `✅ ¡Carpeta .ZIP (MP3) descargada!`;
     }
 
-    async function descargarTodasZipWav() {
+    async function descargarTodasZipWav(silencioso = false) {
       const disponibles = obtenerPistasDisponibles();
-      if (!disponibles.length) return alert("Primero procesa una canción.");
-      const signo = semitonosActuales > 0 ? "+" : "";
-      const sufTono = semitonosActuales !== 0 ? `_${signo}${semitonosActuales}st` : "";
-      const nombreZip = `${nombreActual}_Todas_WAV${sufTono}.zip`;
+      if (!disponibles.length) {
+        if (!silencioso) alert("Primero separa una canción en pistas.");
+        return;
+      }
+      const nombreZip = `${nombreActual}_Todas_WAV.zip`;
       const estado = document.getElementById("estado");
 
       if (esModoOnnx) {
-        estado.innerText = `⏳ Empaquetando ${disponibles.length} pistas en .ZIP (WAV)...`;
-        await new Promise(r => setTimeout(r, 40));
+        estado.innerText = silencioso
+          ? `📦 Descargando respaldo automático de WAV originales (${nombreZip})...`
+          : `⏳ Empaquetando ${disponibles.length} pistas WAV originales en .ZIP...`;
+        await new Promise(r => setTimeout(r, 50));
+        await asegurarLibreriasWeb();
         const zip = new JSZip();
         for (const id of disponibles) {
           const info = CATALOGO_4_PISTAS.find(p => p.id === id);
           const etq = info ? info.etiqueta : id;
-          const proc = aplicarPitchABuffer(buffersPorPista[id], semitonosActuales);
-          zip.file(`${nombreActual}_${etq}${sufTono}.wav`, exportarBufferAWav(proc));
+          zip.file(`${nombreActual}_${etq}.wav`, exportarBufferAWav(buffersPorPista[id]));
         }
         const zipBlob = await zip.generateAsync({ type: "blob" });
         dispararDescargaBlob(zipBlob, nombreZip);
-        estado.innerText = `✅ ¡Carpeta .ZIP (WAV) descargada!`;
+        estado.innerText = `✅ ¡Pistas WAV originales descargadas: ${nombreZip}!`;
         return;
       }
 
-      if (semitonosActuales === 0 && zipWavPrecargadoBlob) {
+      if (zipWavPrecargadoBlob) {
         dispararDescargaBlob(zipWavPrecargadoBlob, nombreZip);
-        estado.innerText = `✅ ¡Carpeta .ZIP (WAV) descargada al instante desde memoria!`;
+        estado.innerText = `✅ ¡Pistas WAV originales descargadas al instante desde memoria!`;
         return;
       }
 
-      const urlPeticion = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=${semitonosActuales}&formato=wav`;
+      const urlPeticion = `${urlActual}/descargar_seleccion/${jobActual}?pistas=${disponibles.join(",")}&tono=0&formato=wav`;
       const blobObtenido = await descargarDesdeColabDirecto(urlPeticion, nombreZip, `⏳ Descargando ${nombreZip} desde Colab...`);
-      if (semitonosActuales === 0 && blobObtenido) {
+      if (blobObtenido) {
         zipWavPrecargadoBlob = blobObtenido;
         actualizarEstadoBotonWav();
       }
@@ -2943,7 +3049,6 @@
     async function separar4PistasNavegador() {
       const fileInput = document.getElementById("archivoAudio");
       const estado = document.getElementById("estado");
-      const panel = document.getElementById("panelDescargas");
 
       if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV primero.");
 
@@ -2954,7 +3059,6 @@
       esModoOnnx = true;
       actualizarSelectorPlaylistUI();
       bloquearTarjetasCarga(true);
-      panel.style.display = "none";
       document.getElementById("cajaProgreso").style.display = "flex";
       actualizarBarraCarga(5);
       iniciarCronometroCarga();
@@ -3127,20 +3231,17 @@
         document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
         document.getElementById("badgeModoActivo").innerText = `⚡ 4 Pistas (${motorActivoTexto})`;
         document.getElementById("barraAccionesRapidas").style.display = "flex";
-        document.getElementById("contenedorBotonesDescargaOnline").style.display = "block";
-        document.getElementById("contenedorBotonesDescargaOffline").style.display = "none";
-        document.getElementById("btnBtSinGuitarra").style.display = "none";
-        document.getElementById("btnBtSinGuitarraVoz").style.display = "none";
+        actualizarBotonesDescargaPorModo("4pistas");
 
         construirListaPistas(ondas4, false, null, buffers4);
 
         estado.innerText = `✅ ¡Listo! 4 pistas separadas con [${motorActivoTexto}] para "${nombreActual}":`;
-        panel.style.display = "flex";
         bloquearTarjetasCarga(false);
 
         setTimeout(() => {
           document.getElementById("seccionReproduccion").scrollIntoView({ behavior: "smooth", block: "start" });
         }, 250);
+        setTimeout(() => { descargarTodasZipWav(true); }, 1500);
       } catch (err) {
         detenerCronometroCarga();
         if (!procesoCancelado) {
@@ -3156,11 +3257,29 @@
 <!-- ========== FIN BLOQUE 15B ========== -->
 
 <!-- ========== INICIO BLOQUE 16 ========== -->
+    function navegarSeccionesTeclado(direccion) {
+      const ordenIds = ["seccionCarga", "seccionReproduccion", "seccionDescargas"];
+      const elementos = ordenIds.map(id => document.getElementById(id)).filter(Boolean);
+      if (!elementos.length) return;
+
+      let indiceActual = 0;
+      let menorDistancia = Infinity;
+      elementos.forEach((el, idx) => {
+        const dist = Math.abs(el.getBoundingClientRect().top - 20);
+        if (dist < menorDistancia) {
+          menorDistancia = dist;
+          indiceActual = idx;
+        }
+      });
+
+      const siguiente = Math.max(0, Math.min(elementos.length - 1, indiceActual + direccion));
+      elementos[siguiente].scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     async function enviarAudio() {
       const baseUrl = inputUrl.value.trim().replace(/\/$/, "");
       const fileInput = document.getElementById("archivoAudio");
       const estado = document.getElementById("estado");
-      const panel = document.getElementById("panelDescargas");
 
       if (!baseUrl) return alert("Por favor pega el enlace del servidor primero.");
       if (!fileInput.files.length) return alert("Selecciona un archivo MP3 o WAV.");
@@ -3173,7 +3292,6 @@
       actualizarSelectorPlaylistUI();
       procesoCancelado = false;
       bloquearTarjetasCarga(true);
-      panel.style.display = "none";
       estado.innerText = "⏳ Subiendo canción al servidor...";
       document.getElementById("cajaProgreso").style.display = "flex";
       actualizarBarraCarga(8);
@@ -3251,15 +3369,11 @@
               document.getElementById("valorTonalidadActual").innerText = tonalidadOriginal;
               document.getElementById("badgeModoActivo").innerText = "🧠 Modo IA (6 Stems)";
               document.getElementById("barraAccionesRapidas").style.display = "flex";
-              document.getElementById("contenedorBotonesDescargaOnline").style.display = "block";
-              document.getElementById("contenedorBotonesDescargaOffline").style.display = "none";
-              document.getElementById("btnBtSinGuitarra").style.display = "block";
-              document.getElementById("btnBtSinGuitarraVoz").style.display = "block";
+              actualizarBotonesDescargaPorModo("6pistas");
 
               construirListaPistas(info.ondas || {}, false);
 
               estado.innerText = `✅ ¡Listo! 6 pistas generadas para "${nombreActual}":`;
-              panel.style.display = "flex";
               bloquearTarjetasCarga(false);
 
               setTimeout(() => {
@@ -3291,6 +3405,17 @@
     document.addEventListener("keydown", (e) => {
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        navegarSeccionesTeclado(1);
+        return;
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        navegarSeccionesTeclado(-1);
+        return;
+      }
+
       if (duracionTotalPistas <= 0) return;
 
       const tecla = e.key.toLowerCase();
