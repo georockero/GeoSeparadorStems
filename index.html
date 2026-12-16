@@ -75,13 +75,14 @@
     }
     .archivo-activo-bar {
       text-align: center;
-      font-size: 13px;
-      color: #cbd5e1;
-      margin-bottom: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 14px;
       background: #171717;
-      border: 1px solid #333;
-      border-radius: 8px;
-      padding: 7px 12px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 13px 16px;
     }
     .grid-dropzones {
       display: grid;
@@ -150,13 +151,13 @@
     .dz-input-url::placeholder { color: rgba(255,255,255,0.75); }
     button.btn-offline {
       width: 100%;
-      padding: 13px;
+      padding: 8px 12px;
       background: #0284c7;
       color: #fff;
-      font-weight: bold;
-      font-size: 14px;
+      font-weight: 600;
+      font-size: 13px;
       border: 2px dashed transparent;
-      border-radius: 10px;
+      border-radius: 8px;
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s;
     }
@@ -616,6 +617,9 @@
             <div class="progreso-carga-texto" id="textoProgreso">0%</div>
           </div>
           <div class="cronometro-carga" id="cronometroCarga">⏱️ 00:00</div>
+          <button id="btnCancelarProceso" onclick="cancelarProcesoActual()" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+            ⏹️ Cancelar
+          </button>
         </div>
       </div>
     </div>
@@ -743,11 +747,35 @@
 
 <!-- ========== INICIO BLOQUE 6 ========== -->
   <script>
+    try { localStorage.removeItem("colab_url"); } catch (e) {}
     const inputUrl = document.getElementById("urlServidor");
-    inputUrl.value = localStorage.getItem("colab_url") || "";
-    inputUrl.addEventListener("input", () => localStorage.setItem("colab_url", inputUrl.value.trim()));
+    inputUrl.value = sessionStorage.getItem("colab_url") || "";
+    inputUrl.addEventListener("input", () => sessionStorage.setItem("colab_url", inputUrl.value.trim()));
 
     let accionPendienteSeleccion = null;
+    let procesoCancelado = false;
+    let intervaloColabActivo = null;
+    let abortControllerColab = null;
+
+    function cancelarProcesoActual() {
+      procesoCancelado = true;
+      if (intervaloColabActivo) {
+        clearInterval(intervaloColabActivo);
+        intervaloColabActivo = null;
+      }
+      if (timerProgreso) {
+        clearInterval(timerProgreso);
+        timerProgreso = null;
+      }
+      if (abortControllerColab) {
+        try { abortControllerColab.abort(); } catch (e) {}
+        abortControllerColab = null;
+      }
+      detenerCronometroCarga();
+      document.getElementById("cajaProgreso").style.display = "none";
+      document.getElementById("estado").innerText = "🛑 Proceso cancelado. Puedes elegir otra canción cuando quieras.";
+      bloquearTarjetasCarga(false);
+    }
 
     function actualizarEtiquetaArchivo() {
       const fi = document.getElementById("archivoAudio");
@@ -2621,7 +2649,13 @@
 <!-- ========== FIN BLOQUE 15A ========== -->
 
 <!-- ========== INICIO BLOQUE 15B ========== -->
+        procesoCancelado = false;
         for (let start = 0; start < lenTotal; start += step) {
+          if (procesoCancelado) {
+            outStems = null;
+            pesos = null;
+            return;
+          }
           pasoActual++;
           const pct = 35 + Math.round((pasoActual / totalPasos) * 60);
           actualizarBarraCarga(pct);
@@ -2638,6 +2672,11 @@
 
           estado.innerText = `🧠 [${motorActivoTexto}] Separando (${pasoActual}/${totalPasos} • ${textoRestante}) — No cierres esta pestaña`;
           await new Promise(r => setTimeout(r, 80));
+          if (procesoCancelado) {
+            outStems = null;
+            pesos = null;
+            return;
+          }
 
           const chunkL = new Float32Array(chunkLen);
           const chunkR = new Float32Array(chunkLen);
@@ -2669,6 +2708,11 @@
           }
 
           const results = await ejecutarFragmentoAuto(feeds, pasoActual);
+          if (procesoCancelado) {
+            outStems = null;
+            pesos = null;
+            return;
+          }
           const outTensor = reconstruirStemsCompletos(results, session, chunkLen);
 
           for (let i = 0; i < chunkLen; i++) {
@@ -2688,6 +2732,12 @@
             }
           }
           if (start + chunkLen >= lenTotal) break;
+        }
+
+        if (procesoCancelado) {
+          outStems = null;
+          pesos = null;
+          return;
         }
 
         const buffers4 = {};
@@ -2732,9 +2782,11 @@
         }, 250);
       } catch (err) {
         detenerCronometroCarga();
-        console.error(err);
-        const detalle = (err && err.message) ? err.message : String(err);
-        estado.innerText = "❌ Error ejecutando IA en el navegador: " + detalle;
+        if (!procesoCancelado) {
+          console.error(err);
+          const detalle = (err && err.message) ? err.message : String(err);
+          estado.innerText = "❌ Error ejecutando IA en el navegador: " + detalle;
+        }
         bloquearTarjetasCarga(false);
       } finally {
         if (bloqueoPantalla) { try { bloqueoPantalla.release(); } catch (e) {} }
@@ -2756,6 +2808,7 @@
       reiniciarTono();
       esModoOffline = false;
       esModoOnnx = false;
+      procesoCancelado = false;
       bloquearTarjetasCarga(true);
       panel.style.display = "none";
       estado.innerText = "⏳ Subiendo canción al servidor...";
@@ -2765,14 +2818,17 @@
 
       const formData = new FormData();
       formData.append("file", fileInput.files[0]);
+      abortControllerColab = new AbortController();
 
       try {
         const res = await fetch(`${baseUrl}/procesar`, {
           method: "POST",
           headers: { "Bypass-Tunnel-Reminder": "true" },
-          body: formData
+          body: formData,
+          signal: abortControllerColab.signal
         });
 
+        if (procesoCancelado) return;
         if (!res.ok) throw new Error("Error al subir");
         const data = await res.json();
         jobActual = data.job_id;
@@ -2790,15 +2846,23 @@
           }
         }, 1200);
 
-        const intervalo = setInterval(async () => {
+        if (intervaloColabActivo) clearInterval(intervaloColabActivo);
+        intervaloColabActivo = setInterval(async () => {
+          if (procesoCancelado) {
+            clearInterval(intervaloColabActivo);
+            intervaloColabActivo = null;
+            return;
+          }
           try {
             const resEstado = await fetch(`${baseUrl}/estado/${jobActual}`, {
               headers: { "Bypass-Tunnel-Reminder": "true" }
             });
             const info = await resEstado.json();
+            if (procesoCancelado) return;
 
             if (info.estado === "completado") {
-              clearInterval(intervalo);
+              clearInterval(intervaloColabActivo);
+              intervaloColabActivo = null;
               clearInterval(timerProgreso);
               detenerCronometroCarga();
               actualizarBarraCarga(100);
@@ -2837,7 +2901,8 @@
                 document.getElementById("seccionReproduccion").scrollIntoView({ behavior: "smooth", block: "start" });
               }, 250);
             } else if (info.estado.startsWith("error")) {
-              clearInterval(intervalo);
+              clearInterval(intervaloColabActivo);
+              intervaloColabActivo = null;
               clearInterval(timerProgreso);
               detenerCronometroCarga();
               document.getElementById("cajaProgreso").style.display = "none";
@@ -2850,11 +2915,22 @@
       } catch (err) {
         if (timerProgreso) clearInterval(timerProgreso);
         detenerCronometroCarga();
-        document.getElementById("cajaProgreso").style.display = "none";
-        estado.innerText = "❌ Error: Verifica el enlace del servidor o usa el Modo Sin Internet.";
+        if (!procesoCancelado) {
+          document.getElementById("cajaProgreso").style.display = "none";
+          estado.innerText = "❌ Error: Verifica el enlace del servidor o usa el Modo Sin Internet.";
+        }
         bloquearTarjetasCarga(false);
       }
     }
+
+    window.addEventListener("beforeunload", (e) => {
+      const procesandoAhora = document.getElementById("dz4Pistas")?.classList.contains("disabled-card");
+      const hayPistasCargadas = Object.keys(buffersPorPista || {}).length > 0;
+      if (procesandoAhora || hayPistasCargadas) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
