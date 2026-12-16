@@ -3025,6 +3025,21 @@
       }
     });
 
+    let wakeLockGlobal = null;
+    async function activarPantallaSiempreEncendida() {
+      try {
+        if ("wakeLock" in navigator && document.visibilityState === "visible" && !wakeLockGlobal) {
+          wakeLockGlobal = await navigator.wakeLock.request("screen");
+          wakeLockGlobal.addEventListener("release", () => { wakeLockGlobal = null; });
+        }
+      } catch (e) {}
+    }
+    activarPantallaSiempreEncendida();
+    document.addEventListener("visibilitychange", activarPantallaSiempreEncendida);
+    ["click", "touchstart", "keydown"].forEach(ev => {
+      document.addEventListener(ev, activarPantallaSiempreEncendida, { passive: true });
+    });
+
     window.addEventListener("beforeunload", (e) => {
       const procesandoAhora = document.getElementById("dz4Pistas")?.classList.contains("disabled-card");
       const hayPistasCargadas = Object.keys(buffersPorPista || {}).length > 0;
