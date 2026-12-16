@@ -1,4 +1,4 @@
-const CACHE_NAME = "geoseparador-stems-v4";
+const CACHE_NAME = "geoseparador-stems-v5";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icono.png"];
 
 self.addEventListener("install", (event) => {
@@ -23,7 +23,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function agregarCabecerasMultihilo(response) {
-  if (!response || response.status === 0) return response;
+  if (!response || response.status === 0 || response.type === "opaque") return response;
   const newHeaders = new Headers(response.headers);
   newHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
   newHeaders.set("Cross-Origin-Embedder-Policy", "credentialless");
@@ -37,7 +37,23 @@ function agregarCabecerasMultihilo(response) {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = event.request.url;
-  if (url.includes("huggingface.co") || url.includes("cdn.jsdelivr.net")) return;
+  if (url.includes("huggingface.co")) return;
+
+  if (url.includes("cdn.jsdelivr.net")) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)

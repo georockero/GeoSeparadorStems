@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#121212" />
   <script>
-    ["onnxruntime-web@1.19.2/dist/ort.min.js", "lamejs@1.2.1/lame.min.js", "jszip@3.10.1/dist/jszip.min.js"].forEach(p => {
+    ["onnxruntime-web@1.19.2/dist/ort.all.min.js", "lamejs@1.2.1/lame.min.js", "jszip@3.10.1/dist/jszip.min.js"].forEach(p => {
       const s = document.createElement("script");
       s.src = ["https:", "", "cdn.jsdelivr.net", "npm", p].join("/");
       document.head.appendChild(s);
@@ -2003,7 +2003,7 @@
       a.click();
     }
 
-    async function descargarDesdeColabDirecto(urlPeticion, nombreArchivo, mensajeEspera) {
+    async function descargarDesdeColabDirecto(urlPeticion, nombreArchivo, mensajeEspera, silencioso = false) {
       const estado = document.getElementById("estado");
       estado.innerText = mensajeEspera;
       try {
@@ -2019,7 +2019,9 @@
         estado.innerText = `✅ ¡Descargado: ${nombreArchivo}!`;
         return blob;
       } catch (err) {
-        estado.innerText = "❌ Se perdió la conexión con Colab. Aún puedes tocar en vivo y descargar los MP3 individuales o el .ZIP MP3 en 0 st desde memoria.";
+        if (!silencioso) {
+          estado.innerText = "❌ Se perdió la conexión con Colab. Aún puedes tocar en vivo y descargar los MP3 individuales o el .ZIP MP3 en 0 st desde memoria.";
+        }
         return null;
       }
     }
@@ -2081,7 +2083,17 @@
       }
 
       const urlPeticion = `${urlActual}/descargar/${jobActual}/${encodeURIComponent(`${nombreActual}_${etiqueta}.mp3`)}?tono=${semitonosActuales}&formato=mp3`;
-      await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Preparando ${nombreOut} en Colab...`);
+      const blobColab = await descargarDesdeColabDirecto(urlPeticion, nombreOut, `⏳ Preparando ${nombreOut} en Colab...`, true);
+
+      if (!blobColab && buffersPorPista[pistaId]) {
+        estado.innerText = `⚡ Colab desconectado. Generando ${nombreOut} desde memoria local...`;
+        await new Promise(r => setTimeout(r, 40));
+        const proc = aplicarPitchABuffer(buffersPorPista[pistaId], semitonosActuales);
+        dispararDescargaBlob(exportarBufferAMp3(proc), nombreOut);
+        estado.innerText = `✅ ¡Descargado desde memoria local: ${nombreOut}!`;
+      } else if (!blobColab) {
+        estado.innerText = "❌ Se perdió la conexión con Colab y esta pista no está disponible en memoria.";
+      }
     }
 <!-- ========== FIN BLOQUE 12A ========== -->
 
