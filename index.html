@@ -251,11 +251,6 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .zona-resultados {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
     .acciones-rapidas {
       display: flex;
       justify-content: space-between;
@@ -351,22 +346,11 @@
       font-size: 11px;
       color: #cbd5e1;
     }
-    .vol-pista-box input[type="range"], .vol-inline-box input[type="range"] {
+    .vol-pista-box input[type="range"] {
       width: 72px;
       accent-color: #38bdf8;
       cursor: pointer;
       margin: 0;
-    }
-    .vol-inline-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #262626;
-      border: 1px solid #475569;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 12px;
-      color: #e2e8f0;
     }
     .controles-fila {
       display: flex;
@@ -690,7 +674,7 @@
       gap: 12px;
       width: 100%;
     }
-    a.btn-dl, button.btn-dl {
+    button.btn-dl {
       display: block;
       width: 100%;
       color: #fff;
@@ -911,8 +895,8 @@
               <option value="3">3/4</option>
               <option value="4" selected>4/4</option>
               <option value="5">5/4</option>
-              <option value="6">6/4</option>
-              <option value="6">6/8</option>
+              <option value="6_4">6/4</option>
+              <option value="6_8">6/8</option>
               <option value="7">7/4</option>
               <option value="9">9/8</option>
               <option value="12">12/8</option>
@@ -1228,11 +1212,8 @@
     let esModoOnnx = false;
     let sesionOnnx = null;
     let audioBufferOffline = null;
-    let audiosPorPista = {};
-    let nodosPitchPorPista = {};
     let audioCtx = null;
     let modoReproduccion = "ninguno";
-    let pistaIndividualActiva = "";
     let timerCursor = null;
     let timerProgreso = null;
     let timerCronometroCarga = null;
@@ -1258,7 +1239,6 @@
 
     const ESCALA_NOTAS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const SVG_PLAY  = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
-    const SVG_STOP  = '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>';
     const SVG_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
 
     const CATALOGO_PISTAS = [
@@ -1295,7 +1275,7 @@
       const selComp = document.getElementById("selectCompasMetro");
       const selAc = document.getElementById("selectAcentoMetro");
       const selCada = document.getElementById("selectCadaCompasesMetro");
-      tiemposPorCompasMetro = Math.max(1, Number(selComp ? selComp.value : 4) || 4);
+      tiemposPorCompasMetro = Math.max(1, parseInt(selComp ? selComp.value : "4", 10) || 4);
       acentoPrimerTiempoActivo = (selAc && selAc.value === "si");
       cadaCuantosCompasesAcento = Math.max(1, Number(selCada ? selCada.value : 1) || 1);
       if (selCada) selCada.disabled = !acentoPrimerTiempoActivo;
@@ -2074,15 +2054,26 @@
       if (modoReproduccion === "mix") {
         btnMix.classList.remove("btn-play-azul");
         btnMix.classList.add("btn-pausa-ambar");
+        btnMix.style.background = "#d97706";
+        btnMix.style.borderColor = "#d97706";
+        btnMix.style.color = "#ffffff";
         btnMix.innerHTML = `${SVG_PAUSE}<span>Pausar mezcla</span>`;
-      } else if (modoReproduccion === "pausado_mix") {
-        btnMix.classList.remove("btn-pausa-ambar");
-        btnMix.classList.add("btn-play-azul");
-        btnMix.innerHTML = `${SVG_PLAY}<span>Reanudar mezcla</span>`;
       } else {
         btnMix.classList.remove("btn-pausa-ambar");
         btnMix.classList.add("btn-play-azul");
-        btnMix.innerHTML = `${SVG_PLAY}<span>Reproducir mezcla (mix)</span>`;
+        const selTema = document.getElementById("selectTemaSkin");
+        if (typeof aplicarTemaPredefinido === "function") {
+          aplicarTemaPredefinido(selTema ? selTema.value : "esmeralda", false);
+        }
+        try {
+          const mapa = JSON.parse(localStorage.getItem("georockero_colores_custom") || "{}");
+          if (mapa["btnToggleMix"] && typeof aplicarColorAElemento === "function") {
+            aplicarColorAElemento(btnMix, mapa["btnToggleMix"], false);
+          }
+        } catch (e) {}
+        btnMix.innerHTML = modoReproduccion === "pausado_mix"
+          ? `${SVG_PLAY}<span>Reanudar mezcla</span>`
+          : `${SVG_PLAY}<span>Reproducir mezcla (mix)</span>`;
       }
     }
 
@@ -2265,7 +2256,6 @@
       apagarMetronomoCompleto();
       offsetPausa = 0;
       modoReproduccion = "ninguno";
-      pistaIndividualActiva = "";
       contadorGolpesCompas = 0;
       ultimoBeatProgramado = -1;
       ultimoBeatMetroProgramado = -1;
@@ -2320,7 +2310,6 @@
       dispararPistasSincronizadas(todas, tiempoPrevio);
 
       modoReproduccion = "mix";
-      pistaIndividualActiva = "";
       contadorGolpesCompas = 0;
       ultimoBeatProgramado = -1;
       ultimoBeatMetroProgramado = -1;
@@ -2369,7 +2358,10 @@
       zipWavPrecargadoBlob = null;
       precargandoZipWav = false;
       audioBufferOffline = null;
-      nodosPitchPorPista = {};
+      if (nodoPitchUnico) {
+        try { nodoPitchUnico.disconnect(); } catch (e) {}
+        nodoPitchUnico = null;
+      }
       duracionTotalPistas = 0;
     }
 
@@ -3215,6 +3207,7 @@
       const outBuf = audioCtx.createBuffer(numCanales, len, sr);
       const pitchRatio = Math.pow(2, semitonos / 12);
       const grainSize = 4096;
+      const maxPos = Math.max(0, len - 2);
 
       for (let c = 0; c < numCanales; c++) {
         const inData = bufferOrigen.getChannelData(c);
@@ -3224,12 +3217,12 @@
           const p1 = phase;
           const p2 = (phase + 0.5) % 1.0;
 
-          const pos1 = Math.max(0, Math.min(len - 1.001, i - grainSize * (1.0 - p1)));
+          const pos1 = Math.max(0, Math.min(maxPos, i - grainSize * (1.0 - p1)));
           const base1 = Math.floor(pos1);
           const frac1 = pos1 - base1;
           const s1 = inData[base1] + (inData[base1 + 1] - inData[base1]) * frac1;
 
-          const pos2 = Math.max(0, Math.min(len - 1.001, i - grainSize * (1.0 - p2)));
+          const pos2 = Math.max(0, Math.min(maxPos, i - grainSize * (1.0 - p2)));
           const base2 = Math.floor(pos2);
           const frac2 = pos2 - base2;
           const s2 = inData[base2] + (inData[base2 + 1] - inData[base2]) * frac2;
